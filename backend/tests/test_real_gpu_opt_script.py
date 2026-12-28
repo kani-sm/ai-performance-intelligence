@@ -118,3 +118,71 @@ def test_plan_mode_against_real_colab_db_is_read_only() -> None:
     assert plan["export_artifact"]["applied_status"] == "NOT_APPLIED_EXPORT_ONLY"
     assert plan["export_artifact"]["external_server_restarted"] is False
     assert len(plan["randomized_trial_schedule"]) == 6
+
+
+def test_plan_mode_runtime_context_separates_historical_from_runtime() -> None:
+    db_path = Path(__file__).resolve().parents[1] / "ai_perf_intel.db"
+    if not db_path.exists():
+        pytest.skip("Runtime Colab DB not present.")
+    mod = _load_script_module()
+    runtime_ctx = {
+        "vllm_version": "0.10.2",
+        "gpu_model": "NVIDIA Tesla T4",
+        "compute_capability": "7.5",
+        "memory_capacity_gb": 14.56,
+        "gpu_count": 1,
+        "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+        "num_layers": 28,
+        "hidden_size": 1536,
+        "num_attention_heads": 12,
+        "num_kv_heads": 2,
+        "intermediate_size": 8960,
+        "vocab_size": 151936,
+        "tensor_parallel_size": 1,
+        "weight_dtype": "float16",
+    }
+
+    plan = mod.build_experiment_plan(
+        finding_id="83684785-a0dc-40b1-9333-72d280d809e4",
+        baseline_config={"dtype": "float16", "max-num-seqs": 128},
+        candidate_config_delta={"max-num-seqs": 64},
+        repetitions_per_config=3,
+        seed=42,
+        execution_mode="sequential",
+        runtime_context=runtime_ctx,
+        database_url=f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true",
+    )
+    assert plan["mode"] == "PLAN_ONLY_NO_GPU_EXECUTED"
+    assert plan["historical_benchmark_context"]["vllm_version"] == "0.34.0"
+    assert plan["historical_benchmark_context"]["launch_command_available"] is False
+    assert plan["runtime_context"]["vllm_version"] == "0.10.2"
+    assert plan["baseline_compatibility"]["vllm_version_checked"] == "0.10.2"
+    assert plan["candidate_compatibility"]["vllm_version_checked"] == "0.10.2"
+    assert plan["runtime_validation_status"] == "COMPATIBLE"
+    assert plan["baseline_definition_status"] == "NEWLY_DEFINED_EXPERIMENTAL_BASELINE"
+    assert plan["export_artifact"]["rollback_command"] is None
+    assert plan["export_artifact"]["external_server_restarted"] is False
+    assert plan["export_artifact"]["candidate_launch_command"] is not None
+    assert "--max-num-seqs 64" in plan["export_artifact"]["candidate_launch_command"]
+
+    # Blocking BF16 on T4 withholds candidate launch command.
+    plan_bf16 = mod.build_experiment_plan(
+        finding_id="83684785-a0dc-40b1-9333-72d280d809e4",
+        baseline_config={"dtype": "bfloat16", "max-num-seqs": 128},
+        candidate_config_delta={"max-num-seqs": 64},
+        runtime_context=runtime_ctx,
+        database_url=f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true",
+    )
+    assert plan_bf16["runtime_validation_status"] == "BLOCKED"
+    assert plan_bf16["export_artifact"]["candidate_launch_command"] is None
+
+    # Incomplete runtime context stays UNVERIFIED and withholds launch command.
+    plan_unver = mod.build_experiment_plan(
+        finding_id="83684785-a0dc-40b1-9333-72d280d809e4",
+        baseline_config={"dtype": "float16", "max-num-seqs": 128},
+        candidate_config_delta={"max-num-seqs": 64},
+        runtime_context={"vllm_version": "0.10.2"},
+        database_url=f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true",
+    )
+    assert plan_unver["runtime_validation_status"] == "UNVERIFIED"
+    assert plan_unver["export_artifact"]["candidate_launch_command"] is None

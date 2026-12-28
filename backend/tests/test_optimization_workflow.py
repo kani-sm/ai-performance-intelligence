@@ -367,6 +367,103 @@ def test_export_mode_and_config_verification(tmp_path: Path) -> None:
         engine.dispose()
 
 
+def test_export_mode_runtime_context_validation_and_command_gating(tmp_path: Path) -> None:
+    engine, session = _make_migrated_session(tmp_path, "rt_export.db")
+    try:
+        ms, hw, _, run, _ = _seed_entities(
+            session,
+            gpu_model="Tesla T4",
+            cc="7.5",
+            vram_gb=14.56,
+            vllm_version="0.34.0",
+            baseline_cmd=None,
+        )
+        t4_runtime = {
+            "vllm_version": "0.10.2",
+            "gpu_model": "NVIDIA Tesla T4",
+            "compute_capability": "7.5",
+            "memory_capacity_gb": 14.56,
+            "gpu_count": 1,
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "num_layers": 28,
+            "hidden_size": 1536,
+            "num_attention_heads": 12,
+            "num_kv_heads": 2,
+            "intermediate_size": 8960,
+            "vocab_size": 151936,
+            "tensor_parallel_size": 1,
+            "weight_dtype": "float16",
+        }
+
+        # 1. Valid FP16 runtime validation uses 0.10.2, keeps historical 0.34.0 untouched,
+        # and labels baseline honestly when historical launch command is absent.
+        art = generate_export_artifact(
+            baseline_run=run,
+            model_spec=ms,
+            hardware=hw,
+            baseline_config={"dtype": "float16", "max-num-seqs": 128},
+            candidate_config_delta={"max-num-seqs": 64},
+            candidate_port=8001,
+            runtime_context=t4_runtime,
+        )
+        assert art["applied_status"] == "NOT_APPLIED_EXPORT_ONLY"
+        assert art["external_server_restarted"] is False
+        assert art["vllm_version"] == "0.10.2"
+        assert art["historical_benchmark_context"]["vllm_version"] == "0.34.0"
+        assert art["historical_benchmark_context"]["launch_command_available"] is False
+        assert art["rollback_command"] is None
+        assert art["baseline_definition_status"] == "NEWLY_DEFINED_EXPERIMENTAL_BASELINE"
+        assert art["baseline_compatibility"]["vllm_version_checked"] == "0.10.2"
+        assert art["candidate_compatibility"]["vllm_version_checked"] == "0.10.2"
+        assert art["runtime_validation_status"] == "COMPATIBLE"
+        assert art["flag_diff"]["single_dimension_change"] is True
+        assert art["candidate_launch_command"] is not None
+        assert "--max-num-seqs 64" in art["candidate_launch_command"]
+        assert any("differs from historical" in w for w in art["warnings"])
+
+        # Historical ORM rows remain untouched.
+        session.refresh(run)
+        assert run.vllm_version == "0.34.0"
+        assert run.full_vllm_launch_command is None
+
+        # 2. T4 BF16 restriction is enforced and withholds candidate launch command.
+        art_bf16 = generate_export_artifact(
+            baseline_run=run,
+            model_spec=ms,
+            hardware=hw,
+            baseline_config={"dtype": "bfloat16", "max-num-seqs": 128},
+            candidate_config_delta={"max-num-seqs": 64},
+            runtime_context=t4_runtime,
+        )
+        assert art_bf16["baseline_compatibility"]["compatibility_status"] == "BLOCKED"
+        assert art_bf16["candidate_compatibility"]["compatibility_status"] == "BLOCKED"
+        assert art_bf16["runtime_validation_status"] == "BLOCKED"
+        assert art_bf16["candidate_launch_command"] is None
+        assert art_bf16["launch_command_withheld_reason"] is not None
+        assert any(
+            i["code"] == "BF16_UNSUPPORTED" for i in art_bf16["candidate_compatibility"]["issues"]
+        )
+
+        # 3. Missing runtime metadata produces UNVERIFIED and withholds launch command.
+        art_incomplete = generate_export_artifact(
+            baseline_run=run,
+            model_spec=ms,
+            hardware=hw,
+            baseline_config={"dtype": "float16", "max-num-seqs": 128},
+            candidate_config_delta={"max-num-seqs": 64},
+            runtime_context={"gpu_model": "NVIDIA Tesla T4"},
+        )
+        assert art_incomplete["runtime_validation_status"] == "UNVERIFIED"
+        assert art_incomplete["baseline_compatibility"]["compatibility_status"] == "UNVERIFIED"
+        assert art_incomplete["candidate_compatibility"]["compatibility_status"] == "UNVERIFIED"
+        assert art_incomplete["candidate_launch_command"] is None
+        assert art_incomplete["launch_command_withheld_reason"] is not None
+        assert any("Incomplete runtime_context" in w for w in art_incomplete["warnings"])
+    finally:
+        session.close()
+        engine.dispose()
+
+
 def test_end_to_end_api_acceptance_rejection_unverified_regression_and_failure(
     tmp_path: Path,
 ) -> None:

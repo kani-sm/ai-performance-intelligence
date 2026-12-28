@@ -76,7 +76,6 @@ from app.experimentation import (  # noqa: E402
     generate_export_artifact,
     generate_recommendations_for_findings,
     load_quality_dataset,
-    validate_vllm_config,
     verify_applied_config,
 )
 from app.experimentation.capability_registry import normalize_option_key  # noqa: E402
@@ -840,6 +839,7 @@ def build_experiment_plan(
     database_url: str | None = None,
     execution_mode: str = "concurrent",
     block_strategy: str = "counterbalanced",
+    runtime_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a read-only Export Mode optimization plan without touching the DB or any server."""
     if database_url is not None:
@@ -868,12 +868,6 @@ def build_experiment_plan(
             diff_info = validate_single_dimension_diff(
                 baseline_config, merged_candidate
             )
-            validation = validate_vllm_config(
-                merged_candidate,
-                hardware=hw,
-                model_spec=ms,
-                vllm_version=baseline_run.vllm_version,
-            )
             export_artifact = generate_export_artifact(
                 baseline_run=baseline_run,
                 model_spec=ms,
@@ -881,6 +875,7 @@ def build_experiment_plan(
                 baseline_config=baseline_config,
                 candidate_config_delta=candidate_config_delta,
                 candidate_port=candidate_port,
+                runtime_context=runtime_context,
             )
             schedule = (
                 build_sequential_block_schedule(
@@ -902,6 +897,19 @@ def build_experiment_plan(
                 "finding_status": finding.status,
                 "supporting_metric_ids": list(finding.supporting_metric_ids),
                 "baseline_run_id": baseline_run.id,
+                "historical_benchmark_context": export_artifact[
+                    "historical_benchmark_context"
+                ],
+                "runtime_context": export_artifact["runtime_context"],
+                "runtime_validation_status": export_artifact[
+                    "runtime_validation_status"
+                ],
+                "baseline_definition_status": export_artifact[
+                    "baseline_definition_status"
+                ],
+                "baseline_definition_note": export_artifact["baseline_definition_note"],
+                "baseline_compatibility": export_artifact["baseline_compatibility"],
+                "candidate_compatibility": export_artifact["candidate_compatibility"],
                 "hardware_profile": {
                     "id": hw.id if hw else None,
                     "gpu_model": hw.gpu_model if hw else None,
@@ -929,7 +937,7 @@ def build_experiment_plan(
                     for r in recs
                 ],
                 "diff_and_hashes": diff_info,
-                "compatibility": validation.model_dump(),
+                "compatibility": export_artifact["candidate_compatibility"],
                 "export_artifact": export_artifact,
                 "randomized_trial_schedule": schedule,
                 "provenance_note": (
@@ -1887,6 +1895,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=("counterbalanced", "randomized_interleaved", "single_swap"),
         default="counterbalanced",
     )
+    plan_p.add_argument(
+        "--runtime-context-json",
+        default=None,
+        help="Optional JSON describing actual runtime vLLM/GPU/model metadata.",
+    )
     plan_p.add_argument("--output", default=None)
 
     run_p = sub.add_parser(
@@ -1944,6 +1957,11 @@ def main(argv: list[str] | None = None) -> int:
             candidate_port=args.candidate_port,
             execution_mode=args.execution_mode,
             block_strategy=args.block_strategy,
+            runtime_context=(
+                json.loads(args.runtime_context_json)
+                if args.runtime_context_json
+                else None
+            ),
         )
         rendered = json.dumps(plan, indent=2)
         if args.output:

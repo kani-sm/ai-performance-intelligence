@@ -12,6 +12,8 @@ from __future__ import annotations
 import shlex
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict
+
 from app.core.enums import ConfigVerificationStatus
 from app.core.security import validate_launch_command_no_secrets
 from app.data.models import BenchmarkRun, HardwareProfile, ModelSpec
@@ -21,6 +23,33 @@ from app.experimentation.capability_registry import (
     normalize_option_key,
     validate_vllm_config,
 )
+
+
+class RuntimeContext(BaseModel):
+    """Explicit runtime environment context distinct from historical DB records.
+
+    All fields are optional so missing runtime observations stay explicitly unset
+    and produce ``UNVERIFIED`` validation states rather than fabricating defaults.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    vllm_version: str | None = None
+    gpu_model: str | None = None
+    compute_capability: str | None = None
+    memory_capacity_gb: float | None = None
+    gpu_count: int | None = None
+    model_name: str | None = None
+    model_revision: str | None = None
+    num_layers: int | None = None
+    hidden_size: int | None = None
+    num_attention_heads: int | None = None
+    num_kv_heads: int | None = None
+    intermediate_size: int | None = None
+    vocab_size: int | None = None
+    tensor_parallel_size: int | None = None
+    weight_dtype: str | None = None
+    metadata_source: str = "USER_SUPPLIED_RUNTIME_CONTEXT"
 
 
 def parse_vllm_command_flags(command: str | None) -> dict[str, Any]:
@@ -109,6 +138,101 @@ def compute_flag_diff(
     }
 
 
+def _coerce_runtime_context(
+    runtime_context: RuntimeContext | dict[str, Any] | None,
+) -> RuntimeContext | None:
+    if runtime_context is None:
+        return None
+    if isinstance(runtime_context, RuntimeContext):
+        return runtime_context
+    return RuntimeContext.model_validate(runtime_context)
+
+
+def _missing_runtime_fields(rt: RuntimeContext) -> list[str]:
+    required = (
+        "vllm_version",
+        "gpu_model",
+        "compute_capability",
+        "memory_capacity_gb",
+        "gpu_count",
+        "model_name",
+    )
+    missing: list[str] = []
+    for field_name in required:
+        val = getattr(rt, field_name)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            missing.append(field_name)
+    return missing
+
+
+def _build_historical_context(
+    baseline_run: BenchmarkRun,
+    model_spec: ModelSpec | None,
+    hardware: HardwareProfile | None,
+) -> dict[str, Any]:
+    return {
+        "benchmark_run_id": baseline_run.id,
+        "vllm_version": baseline_run.vllm_version,
+        "full_vllm_launch_command": baseline_run.full_vllm_launch_command,
+        "launch_command_available": bool(baseline_run.full_vllm_launch_command),
+        "gpu_model": hardware.gpu_model if hardware else None,
+        "gpu_uuid": hardware.gpu_uuid if hardware else None,
+        "compute_capability": hardware.compute_capability if hardware else None,
+        "memory_capacity_gb": hardware.memory_capacity_gb if hardware else None,
+        "model_name": model_spec.model_name if model_spec else None,
+        "model_revision": model_spec.model_revision if model_spec else None,
+        "num_layers": model_spec.num_layers if model_spec else None,
+        "hidden_size": model_spec.hidden_size if model_spec else None,
+        "num_attention_heads": model_spec.num_attention_heads if model_spec else None,
+        "num_kv_heads": model_spec.num_kv_heads if model_spec else None,
+        "intermediate_size": model_spec.intermediate_size if model_spec else None,
+        "vocab_size": model_spec.vocab_size if model_spec else None,
+        "weight_dtype": model_spec.weight_dtype if model_spec else None,
+    }
+
+
+def _runtime_validation_targets(
+    rt: RuntimeContext,
+) -> tuple[HardwareProfile | None, ModelSpec | None, str | None, int]:
+    """Construct transient in-memory HardwareProfile/ModelSpec strictly from runtime context.
+
+    Never mutates or falls back to historical DB records.
+    """
+    transient_hw: HardwareProfile | None = None
+    if rt.gpu_model or rt.compute_capability or rt.memory_capacity_gb is not None:
+        transient_hw = HardwareProfile(
+            gpu_model=rt.gpu_model or "UNKNOWN_RUNTIME_GPU",
+            compute_capability=rt.compute_capability,
+            memory_capacity_gb=rt.memory_capacity_gb,
+        )
+    transient_ms: ModelSpec | None = None
+    if rt.model_name or any(
+        getattr(rt, f) is not None
+        for f in (
+            "num_layers",
+            "hidden_size",
+            "num_attention_heads",
+            "num_kv_heads",
+            "intermediate_size",
+            "vocab_size",
+            "weight_dtype",
+        )
+    ):
+        transient_ms = ModelSpec(
+            model_name=rt.model_name or "UNKNOWN_RUNTIME_MODEL",
+            model_revision=rt.model_revision,
+            num_layers=rt.num_layers,
+            hidden_size=rt.hidden_size,
+            num_attention_heads=rt.num_attention_heads,
+            num_kv_heads=rt.num_kv_heads,
+            intermediate_size=rt.intermediate_size,
+            vocab_size=rt.vocab_size,
+            weight_dtype=rt.weight_dtype,
+        )
+    gpu_count = rt.gpu_count if rt.gpu_count is not None else 1
+    return transient_hw, transient_ms, rt.vllm_version, gpu_count
+
+
 def generate_export_artifact(
     *,
     baseline_run: BenchmarkRun,
@@ -119,30 +243,98 @@ def generate_export_artifact(
     host: str = "127.0.0.1",
     candidate_port: int = 8001,
     available_gpu_count: int = 1,
+    runtime_context: RuntimeContext | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate a reviewable Export Mode launch artifact without restarting any server."""
+    """Generate a reviewable Export Mode launch artifact without restarting any server.
+
+    When ``runtime_context`` is supplied, both baseline and candidate configurations are
+    validated strictly against that runtime environment without mutating or silently
+    mixing in historical database metadata. Existing callers omitting ``runtime_context``
+    retain backward compatibility.
+    """
+    historical_context = _build_historical_context(baseline_run, model_spec, hardware)
+    rt = _coerce_runtime_context(runtime_context)
+
+    recorded_baseline_flags = (
+        parse_vllm_command_flags(baseline_run.full_vllm_launch_command)
+        if baseline_run.full_vllm_launch_command
+        else {}
+    )
     merged_baseline = {normalize_option_key(k): v for k, v in baseline_config.items()}
-    if not merged_baseline and baseline_run.full_vllm_launch_command:
-        merged_baseline = parse_vllm_command_flags(baseline_run.full_vllm_launch_command)
+    if not merged_baseline and recorded_baseline_flags:
+        merged_baseline = dict(recorded_baseline_flags)
 
     normalized_delta = {normalize_option_key(k): v for k, v in candidate_config_delta.items()}
     merged_candidate = {**merged_baseline, **normalized_delta}
 
-    validation = validate_vllm_config(
+    missing_rt_fields: list[str] = []
+    if rt is not None:
+        val_hw, val_ms, val_vllm_version, val_gpu_count = _runtime_validation_targets(rt)
+        missing_rt_fields = _missing_runtime_fields(rt)
+        target_model_name = rt.model_name
+        rt_payload: dict[str, Any] | None = rt.model_dump()
+    else:
+        val_hw = hardware
+        val_ms = model_spec
+        val_vllm_version = baseline_run.vllm_version
+        val_gpu_count = available_gpu_count
+        target_model_name = model_spec.model_name if model_spec else None
+        rt_payload = None
+
+    baseline_validation = validate_vllm_config(
+        merged_baseline,
+        hardware=val_hw,
+        model_spec=val_ms,
+        vllm_version=val_vllm_version,
+        available_gpu_count=val_gpu_count,
+    )
+    candidate_validation = validate_vllm_config(
         merged_candidate,
-        hardware=hardware,
-        model_spec=model_spec,
-        vllm_version=baseline_run.vllm_version,
-        available_gpu_count=available_gpu_count,
+        hardware=val_hw,
+        model_spec=val_ms,
+        vllm_version=val_vllm_version,
+        available_gpu_count=val_gpu_count,
     )
     flag_diff = compute_flag_diff(merged_baseline, merged_candidate)
-    model_name = model_spec.model_name if model_spec else "<MODEL_NAME>"
 
+    # Derive explicit runtime_validation_status without ever claiming VERIFIED on incomplete data.
+    if (
+        baseline_validation.compatibility_status == "BLOCKED"
+        or candidate_validation.compatibility_status == "BLOCKED"
+    ):
+        runtime_validation_status = "BLOCKED"
+    elif (
+        missing_rt_fields
+        or baseline_validation.compatibility_status == "UNVERIFIED"
+        or candidate_validation.compatibility_status == "UNVERIFIED"
+    ):
+        runtime_validation_status = "UNVERIFIED"
+    else:
+        runtime_validation_status = "COMPATIBLE"
+
+    # Generate an execution-ready candidate launch command ONLY when compatibility is established.
     launch_command: str | None = None
-    if validation.compatible and model_spec is not None:
+    launch_command_withheld_reason: str | None = None
+    if not candidate_validation.compatible:
+        launch_command_withheld_reason = (
+            "Candidate configuration has blocking compatibility errors."
+        )
+    elif candidate_validation.compatibility_status != "COMPATIBLE" or missing_rt_fields:
+        missing_note = (
+            f" Missing runtime fields: {', '.join(missing_rt_fields)}." if missing_rt_fields else ""
+        )
+        launch_command_withheld_reason = (
+            "Runtime compatibility is UNVERIFIED; execution-ready launch command withheld "
+            f"until required runtime metadata is provided.{missing_note}"
+        )
+    elif not target_model_name or not target_model_name.strip():
+        launch_command_withheld_reason = (
+            "Model name is unavailable; cannot construct candidate launch command."
+        )
+    else:
         launch_command = build_vllm_launch_command(
-            model_name,
-            validation.normalized_config,
+            target_model_name,
+            candidate_validation.normalized_config,
             host=host,
             port=candidate_port,
         )
@@ -150,24 +342,60 @@ def generate_export_artifact(
     if baseline_run.full_vllm_launch_command:
         rollback_command = baseline_run.full_vllm_launch_command
         rollback_note = "Exact baseline launch command recorded on baseline BenchmarkRun."
+        if merged_baseline != recorded_baseline_flags:
+            baseline_definition_status = "NEWLY_DEFINED_EXPERIMENTAL_BASELINE"
+            baseline_definition_note = (
+                "Supplied baseline_config differs from recorded historical launch flags; "
+                "treat as a newly defined experimental baseline."
+            )
+        else:
+            baseline_definition_status = "RECORDED_HISTORICAL_BASELINE"
+            baseline_definition_note = (
+                "Baseline matches recorded historical full_vllm_launch_command."
+            )
     else:
         rollback_command = None
         rollback_note = (
-            "Baseline launch command was not recorded; stop the candidate process and continue "
-            "using the original baseline server flags."
+            "Historical baseline launch command is unavailable; stop the candidate process "
+            "and continue using the original baseline server flags."
+        )
+        baseline_definition_status = "NEWLY_DEFINED_EXPERIMENTAL_BASELINE"
+        baseline_definition_note = (
+            "Historical full_vllm_launch_command is unavailable; this baseline is a newly "
+            "defined experimental baseline and NOT a verified reproduction of the historical "
+            "benchmark."
         )
 
-    warnings = list(validation.warnings)
+    warnings: list[str] = []
+    if (
+        rt is not None
+        and baseline_run.vllm_version
+        and rt.vllm_version
+        and (rt.vllm_version != baseline_run.vllm_version)
+    ):
+        warnings.append(
+            f"Runtime vLLM version ({rt.vllm_version}) differs from historical benchmark "
+            f"vLLM version ({baseline_run.vllm_version}); validation used runtime version."
+        )
+    if missing_rt_fields:
+        warnings.append(
+            "Incomplete runtime_context; missing fields: "
+            f"{', '.join(missing_rt_fields)}. Compatibility remains UNVERIFIED."
+        )
+    for w in baseline_validation.warnings:
+        warnings.append(f"[baseline] {w}")
+    for w in candidate_validation.warnings:
+        if w not in baseline_validation.warnings:
+            warnings.append(f"[candidate] {w}")
+    if launch_command_withheld_reason:
+        warnings.append(launch_command_withheld_reason)
     if not flag_diff["single_dimension_change"]:
         warnings.append(
             f"Candidate changes {flag_diff['changed_dimensions_count']} configuration dimensions "
             "simultaneously. Prefer changing one dimension at a time during initial validation."
         )
     if not baseline_run.full_vllm_launch_command:
-        warnings.append(
-            "Baseline full_vllm_launch_command is unavailable; verify existing server flags "
-            "before launching the candidate server."
-        )
+        warnings.append(baseline_definition_note)
 
     reproduction_instructions = [
         "1. Do NOT restart or modify the running baseline production server.",
@@ -196,17 +424,28 @@ def generate_export_artifact(
     return {
         "mode": "EXPORT_ONLY",
         "applied_status": "NOT_APPLIED_EXPORT_ONLY",
-        "requires_restart": validation.requires_restart,
+        "requires_restart": (
+            baseline_validation.requires_restart or candidate_validation.requires_restart
+        ),
         "external_server_restarted": False,
         "baseline_run_id": baseline_run.id,
-        "vllm_version": baseline_run.vllm_version,
+        "vllm_version": val_vllm_version,
+        "historical_benchmark_context": historical_context,
+        "runtime_context": rt_payload,
+        "runtime_context_provided": rt is not None,
+        "runtime_validation_status": runtime_validation_status,
+        "baseline_definition_status": baseline_definition_status,
+        "baseline_definition_note": baseline_definition_note,
+        "baseline_compatibility": baseline_validation.model_dump(),
+        "candidate_compatibility": candidate_validation.model_dump(),
         "candidate_launch_command": launch_command,
+        "launch_command_withheld_reason": launch_command_withheld_reason,
         "rollback_command": rollback_command,
         "rollback_note": rollback_note,
         "baseline_config": merged_baseline,
-        "candidate_config": validation.normalized_config or merged_candidate,
+        "candidate_config": candidate_validation.normalized_config or merged_candidate,
         "flag_diff": flag_diff,
-        "compatibility_report": validation.model_dump(),
+        "compatibility_report": candidate_validation.model_dump(),
         "warnings": warnings,
         "reproduction_instructions": reproduction_instructions,
     }
