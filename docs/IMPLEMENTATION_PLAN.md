@@ -5,8 +5,8 @@ Staged roadmap following the permanent workflow in `AGENTS.md`. Each stage requi
 | Step | Stage | Status | Key Deliverables |
 | --- | --- | --- | --- |
 | 0 | Permanent engineering rules | Done | `AGENTS.md`, `CONTRIBUTING.md` |
-| 1 | Architecture & monorepo foundation | In progress | `docs/*.md`, FastAPI + SQLAlchemy + Alembic + SQLite backend, initial 7 models + migration, `GET /api/v1/health`, dark-first React shell (4 routes), Pytest + Vitest + Ruff |
-| 2 | Core CRUD APIs & synthetic adapter | Planned | CRUD endpoints for specs/profiles/workloads/runs, deterministic `synthetic` adapter (`SIMULATED` provenance only), persistence tests |
+| 1 | Architecture & monorepo foundation | Done | `docs/*.md`, FastAPI + SQLAlchemy + Alembic + SQLite backend, initial 7 models + migration, `GET /api/v1/health` & `/api/v1/ready`, dark-first React shell (4 routes), Pytest + Vitest + Ruff |
+| 2 | Measurement Engine (adapters, discovery, telemetry) | Done (unit-tested; real GPU unverified) | `SyntheticAdapter` (`SIMULATED`), `OpenAICompatibleAdapter` (streaming SSE + usage-only tokens), `VLLMAdapter` (`/version` + raw-first `/metrics`), Prometheus parser, `ModelSpec` & `HardwareProfile` discovery, explicit co-location verifier, `TelemetrySampler` (500 ms default), `MetricAvailabilityReport` |
 | 3 | vLLM & OpenAI-compatible measurement adapters | Planned | Version capture, raw `/metrics` snapshot storage, prefix-cache control, credential-safe launch command handling, explicit co-location checks |
 | 4 | Intelligence Engine & roofline modeling | Planned | Roofline estimates (`ESTIMATED`), hardware ceilings (`THEORETICAL`), bottleneck rules citing `MetricSample` IDs, `INSUFFICIENT_EVIDENCE` / `NO_SIGNIFICANT_BOTTLENECK_DETECTED` |
 | 5 | Experimentation Engine (export mode) | Planned | Flag allowlists, hardware compatibility checks, launch command + `flag_diff_json` export, ≥3 independent repetition statistics, quality-gated outcomes |
