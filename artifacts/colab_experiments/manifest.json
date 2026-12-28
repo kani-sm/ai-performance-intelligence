@@ -1,0 +1,66 @@
+{
+  "project": "AI Performance Intelligence",
+  "bundle_created_utc": "2026-12-28T08:54:59.922313+00:00",
+  "experiments": [
+    "RUN_B2_REPEAT_KV_PRESSURE_C80",
+    "EXPERIMENT_C"
+  ],
+  "provenance": "MEASURED",
+  "files": [
+    {
+      "filename": "run_b2_repeat_c80.json",
+      "size_bytes": 2270810,
+      "sha256": "06702d1c48e41d7d892de81ecd1fbd2485fc0e6fd5cb52b011390d16fce440fa"
+    },
+    {
+      "filename": "run_b2_repeat_results.json",
+      "size_bytes": 23793,
+      "sha256": "799083dab069d437c52f881dc79c5fc583582c2857d892bb0d76aed708832e07"
+    },
+    {
+      "filename": "run_b2_repeat_summary.json",
+      "size_bytes": 136288,
+      "sha256": "a07d7043594a260eee713c5dc403836667dd9ad67ff915fa13aaf99f96a0d808"
+    },
+    {
+      "filename": "experiment_c_results.json",
+      "size_bytes": 984477,
+      "sha256": "5ce4b133cc0ce74cf09c397c194cc17b9134e9a4b7924219541999f61a945f5b"
+    },
+    {
+      "filename": "RUN_C_CANDIDATE_R1_telemetry.json",
+      "size_bytes": 2631152,
+      "sha256": "8c06c578846376655ce5874e38a2407f7ce5c039f9926ef869c1748169d13ea2"
+    },
+    {
+      "filename": "RUN_C_BASELINE_R2_telemetry.json",
+      "size_bytes": 3900977,
+      "sha256": "634655c234fadabed5afbf598e2e8fb3e9a1163da06e56b2dd5ebb4245cecf98"
+    },
+    {
+      "filename": "RUN_C_BASELINE_R3_telemetry.json",
+      "size_bytes": 5170792,
+      "sha256": "24c7a0c822d4f94abe6abe54bb4de61ba0ba6c00fbae0a63257475804e2fd672"
+    },
+    {
+      "filename": "RUN_C_BASELINE_R4_telemetry.json",
+      "size_bytes": 6438317,
+      "sha256": "8c386ed71e454dd1407a2e54acdcfa60cb814163b0958ba8b164c794547467bf"
+    },
+    {
+      "filename": "RUN_C_CANDIDATE_R5_telemetry.json",
+      "size_bytes": 6789428,
+      "sha256": "c7339cd02ea41d06111ab4aaadbf1668ac355832de2b6c102c9d3c61afb85e85"
+    },
+    {
+      "filename": "RUN_C_CANDIDATE_R6_telemetry.json",
+      "size_bytes": 7142854,
+      "sha256": "c9206e1712fabdfb41d1be74776c38dabeb58739790ddcb1b7826e724b7e1160"
+    },
+    {
+      "filename": "run_b2_c80.json",
+      "size_bytes": 992049,
+      "sha256": "7767845bf33f5849980fc512e1cd961e53c0738ebd9236038b4e552f03e41bf0"
+    }
+  ]
+}
