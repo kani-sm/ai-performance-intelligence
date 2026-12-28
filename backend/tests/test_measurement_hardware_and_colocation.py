@@ -184,6 +184,34 @@ def test_colocation_verified_when_confirmed_and_pid_on_gpu() -> None:
     assert any("SSH tunnels" in w for w in verified.warnings)
 
 
+def test_colocation_allowed_target_pids_rejects_unmanaged_gpu_pid() -> None:
+    rejected = verify_gpu_colocation(
+        endpoint_url="http://127.0.0.1:8000",
+        explicit_colocation_confirmed=True,
+        gpu_uuid="GPU-123",
+        target_pid=9999,
+        gpu_process_pids=[9999],
+        allowed_target_pids={1001, 1002},
+    )
+    assert rejected.attach_gpu_telemetry is False
+    assert rejected.association_status == "UNAVAILABLE"
+    assert rejected.process_gpu_associated is False
+    assert rejected.provenance == ProvenanceTag.UNAVAILABLE
+    assert any("managed process tree" in w for w in rejected.warnings)
+
+    accepted_child = verify_gpu_colocation(
+        endpoint_url="http://127.0.0.1:8000",
+        explicit_colocation_confirmed=True,
+        gpu_uuid="GPU-123",
+        target_pid=1002,
+        gpu_process_pids=[1002],
+        allowed_target_pids={1001, 1002},
+    )
+    assert accepted_child.attach_gpu_telemetry is True
+    assert accepted_child.association_status == "VERIFIED"
+    assert accepted_child.provenance == ProvenanceTag.MEASURED
+
+
 def test_model_spec_discovery_tracks_sources_and_never_invents_fields() -> None:
     result = discover_model_spec(
         "example/llama-like",

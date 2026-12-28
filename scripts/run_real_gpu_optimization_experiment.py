@@ -24,10 +24,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
+import os
 import random
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -310,15 +313,53 @@ def _snapshot_env_conditions(collector: HardwareDiscoveryCollector) -> dict[str,
     return values
 
 
+def _try_import_psutil() -> Any | None:
+    try:
+        return importlib.import_module("psutil")
+    except ImportError:
+        return None
+
+
+def _is_same_process_identity(
+    proc_obj: Any,
+    expected_create_time: float | None,
+    no_such_exc: type[BaseException],
+    access_denied_exc: type[BaseException],
+) -> tuple[bool, bool]:
+    """Return ``(still_matches_and_alive, access_denied)`` for a captured identity.
+
+    Guards against PID reuse by comparing ``create_time`` when both values are known.
+    """
+    try:
+        if not proc_obj.is_running():
+            return False, False
+        if expected_create_time is not None:
+            actual_ct = proc_obj.create_time()
+            if (
+                actual_ct is not None
+                and abs(float(actual_ct) - float(expected_create_time)) > 1e-3
+            ):
+                # PID was reused by an unrelated process — treat original as exited.
+                return False, False
+        return True, False
+    except no_such_exc:
+        return False, False
+    except access_denied_exc:
+        return False, True
+
+
 class ManagedVLLMProcess:
-    """Safe single-server subprocess lifecycle manager for sequential execution.
+    """Safe single-server subprocess lifecycle manager with process-tree tracking.
 
     Guarantees:
     - Refuses to launch if another server already answers ``/health`` on the endpoint.
     - Spawns via ``subprocess.Popen(argv, shell=False)`` — never uses a shell.
-    - Validates no secrets appear in the launch command before spawning.
-    - Never kills unrelated processes; terminates ONLY the child PID it created.
-    - Verifies process exit before returning from ``stop()``.
+    - On POSIX, spawns in a dedicated session (``start_new_session=True``) so process-group
+      signaling applies strictly to the managed server's own session.
+    - Tracks the managed root PID and recursive descendants using optional ``psutil`` with
+      ``create_time`` identities where available (guarding against PID reuse).
+    - Never kills unrelated processes or signals an unowned process group.
+    - Verifies the entire managed process tree has exited before returning from ``stop()``.
     """
 
     def __init__(
@@ -334,6 +375,10 @@ class ManagedVLLMProcess:
         health_check_fn: Any = _check_server_responding,
         sleep_fn: Any = time.sleep,
         monotonic_fn: Any = time.monotonic,
+        psutil_module: Any = None,
+        is_posix: bool | None = None,
+        getpgid_fn: Any = None,
+        killpg_fn: Any = None,
     ) -> None:
         validate_launch_command_no_secrets(command)
         self.role = role
@@ -346,12 +391,31 @@ class ManagedVLLMProcess:
         self._health_check_fn = health_check_fn
         self._sleep_fn = sleep_fn
         self._monotonic_fn = monotonic_fn
+        self._psutil = (
+            psutil_module if psutil_module is not None else _try_import_psutil()
+        )
+        self._is_posix = (os.name == "posix") if is_posix is None else is_posix
+        self._getpgid_fn = (
+            getpgid_fn if getpgid_fn is not None else getattr(os, "getpgid", None)
+        )
+        self._killpg_fn = (
+            killpg_fn if killpg_fn is not None else getattr(os, "killpg", None)
+        )
         self._proc: Any = None
+        self._session_pgid: int | None = None
+        # Maps managed PID -> create_time (float or None) captured while owned by this session.
+        self._tracked_identities: dict[int, float | None] = {}
         self.record: dict[str, Any] = {
             "role": role,
             "endpoint_url": self.endpoint_url,
             "command": redact_secrets(command),
             "pid": None,
+            "session_pgid": None,
+            "tracked_pids": [],
+            "descendant_pids": [],
+            "force_killed_pids": [],
+            "surviving_pids": [],
+            "access_denied_pids": [],
             "started_at": None,
             "ready_at": None,
             "startup_duration_s": None,
@@ -367,8 +431,225 @@ class ManagedVLLMProcess:
     def pid(self) -> int | None:
         return int(self._proc.pid) if self._proc is not None else None
 
+    def _psutil_exceptions(self) -> tuple[type[BaseException], type[BaseException]]:
+        if self._psutil is None:
+            return (LookupError, PermissionError)
+        return (self._psutil.NoSuchProcess, self._psutil.AccessDenied)
+
+    def _record_identity(self, pid: int, create_time: float | None) -> None:
+        if pid not in self._tracked_identities or (
+            self._tracked_identities[pid] is None and create_time is not None
+        ):
+            self._tracked_identities[pid] = create_time
+
+    def capture_process_tree(self) -> dict[int, float | None]:
+        """Recursively capture root and descendant ``(pid -> create_time)`` identities.
+
+        Safe against ``NoSuchProcess``, ``AccessDenied``, PID reuse, and missing ``psutil``.
+        Never classifies unrelated processes as managed.
+        """
+        root_pid = self.pid
+        if root_pid is None:
+            return {}
+
+        if self._psutil is None:
+            self._record_identity(root_pid, None)
+            return dict(self._tracked_identities)
+
+        no_such_exc, access_denied_exc = self._psutil_exceptions()
+        try:
+            root_proc = self._psutil.Process(root_pid)
+        except no_such_exc:
+            # Root exited; still keep previously captured identities for verification/cleanup.
+            return dict(self._tracked_identities)
+        except access_denied_exc:
+            self._record_identity(root_pid, None)
+            if root_pid not in self.record["access_denied_pids"]:
+                self.record["access_denied_pids"].append(root_pid)
+            return dict(self._tracked_identities)
+
+        try:
+            root_ct = float(root_proc.create_time())
+        except (no_such_exc, access_denied_exc):
+            root_ct = None
+        except Exception:  # noqa: BLE001
+            root_ct = None
+
+        # Verify we are still looking at our own root if we previously recorded create_time.
+        prev_root_ct = self._tracked_identities.get(root_pid)
+        if (
+            prev_root_ct is not None
+            and root_ct is not None
+            and abs(root_ct - prev_root_ct) > 1e-3
+        ):
+            return dict(self._tracked_identities)
+        self._record_identity(root_pid, root_ct)
+
+        try:
+            children = root_proc.children(recursive=True)
+        except no_such_exc:
+            return dict(self._tracked_identities)
+        except access_denied_exc:
+            if root_pid not in self.record["access_denied_pids"]:
+                self.record["access_denied_pids"].append(root_pid)
+            return dict(self._tracked_identities)
+
+        for child in children:
+            try:
+                child_pid = int(child.pid)
+                child_ct_raw = child.create_time()
+                child_ct = float(child_ct_raw) if child_ct_raw is not None else None
+            except no_such_exc:
+                continue
+            except access_denied_exc:
+                try:
+                    c_pid = int(child.pid)
+                    if c_pid not in self.record["access_denied_pids"]:
+                        self.record["access_denied_pids"].append(c_pid)
+                except Exception:  # noqa: BLE001
+                    pass
+                continue
+            except Exception:  # noqa: BLE001
+                continue
+            self._record_identity(child_pid, child_ct)
+
+        self._sync_tree_record()
+        return dict(self._tracked_identities)
+
+    def _sync_tree_record(self) -> None:
+        root_pid = self.pid
+        tracked = sorted(self._tracked_identities.keys())
+        self.record["tracked_pids"] = tracked
+        self.record["descendant_pids"] = [p for p in tracked if p != root_pid]
+
+    def get_managed_pids(self) -> set[int]:
+        """Return currently identifiable live PIDs belonging to this managed process tree."""
+        identities = self.capture_process_tree()
+        if not identities:
+            return set()
+        if self._psutil is None:
+            return {self.pid} if self.is_alive() and self.pid is not None else set()
+
+        no_such_exc, access_denied_exc = self._psutil_exceptions()
+        alive_pids: set[int] = set()
+        for pid, expected_ct in identities.items():
+            if (
+                pid == self.pid
+                and self._proc is not None
+                and self._proc.poll() is not None
+            ):
+                continue
+            try:
+                proc_obj = self._psutil.Process(pid)
+            except no_such_exc:
+                continue
+            except access_denied_exc:
+                if pid not in self.record["access_denied_pids"]:
+                    self.record["access_denied_pids"].append(pid)
+                continue
+            matches_alive, denied = _is_same_process_identity(
+                proc_obj, expected_ct, no_such_exc, access_denied_exc
+            )
+            if denied and pid not in self.record["access_denied_pids"]:
+                self.record["access_denied_pids"].append(pid)
+            if matches_alive:
+                alive_pids.add(pid)
+        return alive_pids
+
+    def _alive_identities(self) -> tuple[list[int], list[int]]:
+        """Return ``(alive_pids, access_denied_pids)`` among tracked managed identities."""
+        alive: list[int] = []
+        denied_pids: list[int] = []
+        root_pid = self.pid
+
+        if self._psutil is None:
+            if (
+                root_pid is not None
+                and self._proc is not None
+                and self._proc.poll() is None
+            ):
+                alive.append(root_pid)
+            return alive, denied_pids
+
+        no_such_exc, access_denied_exc = self._psutil_exceptions()
+        for pid, expected_ct in sorted(self._tracked_identities.items()):
+            if (
+                pid == root_pid
+                and self._proc is not None
+                and self._proc.poll() is not None
+            ):
+                continue
+            try:
+                proc_obj = self._psutil.Process(pid)
+            except no_such_exc:
+                continue
+            except access_denied_exc:
+                denied_pids.append(pid)
+                continue
+            matches_alive, denied = _is_same_process_identity(
+                proc_obj, expected_ct, no_such_exc, access_denied_exc
+            )
+            if denied:
+                denied_pids.append(pid)
+            elif matches_alive:
+                alive.append(pid)
+        return alive, denied_pids
+
+    def _signal_identity(self, pid: int, *, force: bool) -> tuple[bool, bool]:
+        """Signal one verified managed process identity. Returns ``(signaled, denied)``."""
+        if pid == self.pid and self._proc is not None:
+            if self._proc.poll() is not None:
+                return False, False
+            if force:
+                self._proc.kill()
+            else:
+                self._proc.terminate()
+            return True, False
+
+        if self._psutil is None:
+            return False, False
+
+        expected_ct = self._tracked_identities.get(pid)
+        no_such_exc, access_denied_exc = self._psutil_exceptions()
+        try:
+            proc_obj = self._psutil.Process(pid)
+            matches_alive, denied = _is_same_process_identity(
+                proc_obj, expected_ct, no_such_exc, access_denied_exc
+            )
+            if denied:
+                return False, True
+            if not matches_alive:
+                return False, False
+            if force:
+                proc_obj.kill()
+            else:
+                proc_obj.terminate()
+            return True, False
+        except no_such_exc:
+            return False, False
+        except access_denied_exc:
+            return False, True
+
+    def _try_signal_owned_group(self, *, force: bool) -> bool:
+        """Signal process group ONLY when dedicated session ownership is established."""
+        if (
+            not self._is_posix
+            or self._session_pgid is None
+            or self._session_pgid != self.pid
+            or self._killpg_fn is None
+        ):
+            return False
+        sig = getattr(signal, "SIGKILL" if force else "SIGTERM", None)
+        if sig is None:
+            return False
+        try:
+            self._killpg_fn(self._session_pgid, sig)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False
+
     def start_and_wait_healthy(self) -> dict[str, Any]:
-        """Start the subprocess and wait until ``/health`` returns HTTP 200."""
+        """Start the subprocess (dedicated session on POSIX) and wait until healthy."""
         if self._health_check_fn(self.endpoint_url):
             self.record["status"] = "REFUSED_PORT_IN_USE"
             self.record["error"] = (
@@ -383,13 +664,15 @@ class ManagedVLLMProcess:
 
         t_start = self._monotonic_fn()
         self.record["started_at"] = datetime.now(UTC).isoformat()
+        popen_kwargs: dict[str, Any] = {
+            "shell": False,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if self._is_posix:
+            popen_kwargs["start_new_session"] = True
         try:
-            self._proc = self._popen_fn(
-                argv,
-                shell=False,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            self._proc = self._popen_fn(argv, **popen_kwargs)
         except Exception as exc:
             self.record["status"] = "STARTUP_FAILED"
             self.record["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
@@ -397,8 +680,20 @@ class ManagedVLLMProcess:
                 f"Failed to start {self.role} vLLM server: {self.record['error']}"
             ) from exc
 
-        self.record["pid"] = int(self._proc.pid)
+        root_pid = int(self._proc.pid)
+        self.record["pid"] = root_pid
         self.record["status"] = "STARTING"
+
+        if self._is_posix and self._getpgid_fn is not None:
+            try:
+                pgid = int(self._getpgid_fn(root_pid))
+                if pgid == root_pid:
+                    self._session_pgid = pgid
+                    self.record["session_pgid"] = pgid
+            except (OSError, ProcessLookupError, PermissionError):
+                self._session_pgid = None
+
+        self.capture_process_tree()
 
         deadline = t_start + self.startup_timeout_s
         while self._monotonic_fn() < deadline:
@@ -415,6 +710,7 @@ class ManagedVLLMProcess:
                 raise ServerLifecycleError(self.record["error"])
             if self._health_check_fn(self.endpoint_url):
                 now_mono = self._monotonic_fn()
+                self.capture_process_tree()
                 self.record["ready_at"] = datetime.now(UTC).isoformat()
                 self.record["startup_duration_s"] = round(now_mono - t_start, 3)
                 self.record["status"] = "HEALTHY"
@@ -432,61 +728,105 @@ class ManagedVLLMProcess:
         return self._proc is not None and self._proc.poll() is None
 
     def stop(self) -> dict[str, Any]:
-        """Terminate ONLY this managed subprocess and verify exit before returning."""
+        """Terminate the entire managed process tree and verify every identity exited."""
         if self._proc is None:
             return dict(self.record)
 
-        rc = self._proc.poll()
-        if rc is not None:
-            self.record["return_code"] = rc
+        # Capture descendants BEFORE terminating root so exiting root cannot orphan them.
+        self.capture_process_tree()
+        self._sync_tree_record()
+
+        root_rc = self._proc.poll()
+        alive_before, denied_before = self._alive_identities()
+        if root_rc is not None and not alive_before and not denied_before:
+            self.record["return_code"] = root_rc
             self.record["terminated_at"] = self.record["terminated_at"] or (
                 datetime.now(UTC).isoformat()
             )
             self.record["termination_method"] = (
                 self.record["termination_method"] or "already_exited"
             )
+            self.record["surviving_pids"] = []
             self.record["shutdown_verified"] = True
             if self.record["status"] == "HEALTHY":
                 self.record["status"] = "STOPPED"
             return dict(self.record)
 
-        # Step 1: graceful SIGTERM.
-        self._proc.terminate()
-        self.record["termination_method"] = "terminate"
-        deadline = self._monotonic_fn() + self.shutdown_timeout_s
-        while self._monotonic_fn() < deadline:
-            rc = self._proc.poll()
-            if rc is not None:
-                self.record["return_code"] = rc
-                self.record["terminated_at"] = datetime.now(UTC).isoformat()
-                self.record["shutdown_verified"] = True
-                if self.record["status"] in {"STARTING", "HEALTHY"}:
-                    self.record["status"] = "STOPPED"
-                return dict(self.record)
-            self._sleep_fn(min(0.5, self.poll_interval_s))
-
-        # Step 2: SIGKILL strictly on this same managed child PID.
-        self._proc.kill()
-        self.record["termination_method"] = "kill"
-        kill_deadline = self._monotonic_fn() + max(5.0, self.shutdown_timeout_s / 3.0)
-        while self._monotonic_fn() < kill_deadline:
-            rc = self._proc.poll()
-            if rc is not None:
-                self.record["return_code"] = rc
-                self.record["terminated_at"] = datetime.now(UTC).isoformat()
-                self.record["shutdown_verified"] = True
-                if self.record["status"] in {"STARTING", "HEALTHY"}:
-                    self.record["status"] = "STOPPED"
-                return dict(self.record)
-            self._sleep_fn(0.25)
-
-        self.record["shutdown_verified"] = False
-        self.record["status"] = "SHUTDOWN_FAILED"
-        self.record["error"] = (
-            f"Failed to confirm termination of managed {self.role} vLLM process (PID {self.pid}); "
-            "refusing to launch next server."
+        # Step 1: graceful termination (dedicated PGID on POSIX, otherwise descendants then root).
+        denied_set: set[int] = set(self.record.get("access_denied_pids", [])) | set(
+            denied_before
         )
-        raise ServerLifecycleError(self.record["error"])
+        used_pg = self._try_signal_owned_group(force=False)
+        if used_pg:
+            self.record["termination_method"] = "process_group_terminate"
+        else:
+            self.record["termination_method"] = "tree_terminate"
+            descendants = [p for p in alive_before if p != self.pid]
+            for dpid in descendants:
+                _, denied = self._signal_identity(dpid, force=False)
+                if denied:
+                    denied_set.add(dpid)
+            if self.pid is not None and self.pid in alive_before:
+                _, denied = self._signal_identity(self.pid, force=False)
+                if denied:
+                    denied_set.add(self.pid)
+
+        deadline = self._monotonic_fn() + self.shutdown_timeout_s
+        alive_now, denied_now = self._alive_identities()
+        denied_set.update(denied_now)
+        while alive_now and self._monotonic_fn() < deadline:
+            self._sleep_fn(min(0.5, self.poll_interval_s))
+            alive_now, denied_now = self._alive_identities()
+            denied_set.update(denied_now)
+
+        # Step 2: escalate any remaining live managed identities to forced kill.
+        if alive_now:
+            self.record["force_killed_pids"] = sorted(alive_now)
+            if self._try_signal_owned_group(force=True):
+                self.record["termination_method"] = "process_group_kill"
+            else:
+                self.record["termination_method"] = "tree_kill"
+                for pid in sorted(alive_now, key=lambda p: 1 if p == self.pid else 0):
+                    _, denied = self._signal_identity(pid, force=True)
+                    if denied:
+                        denied_set.add(pid)
+
+            kill_deadline = self._monotonic_fn() + max(
+                5.0, self.shutdown_timeout_s / 3.0
+            )
+            alive_now, denied_now = self._alive_identities()
+            denied_set.update(denied_now)
+            while alive_now and self._monotonic_fn() < kill_deadline:
+                self._sleep_fn(0.25)
+                alive_now, denied_now = self._alive_identities()
+                denied_set.update(denied_now)
+
+        self.record["return_code"] = self._proc.poll()
+        self.record["surviving_pids"] = sorted(alive_now)
+        self.record["access_denied_pids"] = sorted(denied_set)
+        self._sync_tree_record()
+
+        if alive_now or denied_set:
+            self.record["shutdown_verified"] = False
+            self.record["status"] = "SHUTDOWN_FAILED"
+            detail_parts: list[str] = []
+            if alive_now:
+                detail_parts.append(f"surviving PIDs {sorted(alive_now)}")
+            if denied_set:
+                detail_parts.append(
+                    f"unverifiable access-denied PIDs {sorted(denied_set)}"
+                )
+            self.record["error"] = (
+                f"Failed to confirm full process-tree termination for managed {self.role} vLLM "
+                f"server ({'; '.join(detail_parts)}); refusing to launch next server."
+            )
+            raise ServerLifecycleError(self.record["error"])
+
+        self.record["terminated_at"] = datetime.now(UTC).isoformat()
+        self.record["shutdown_verified"] = True
+        if self.record["status"] in {"STARTING", "HEALTHY"}:
+            self.record["status"] = "STOPPED"
+        return dict(self.record)
 
 
 def build_experiment_plan(
@@ -1189,11 +1529,21 @@ def execute_sequential_experiment(
                             max_simultaneous_servers, current_active
                         )
 
-                        # Verify NVML PID-to-GPU association while this single server is active.
+                        # Verify NVML PID-to-GPU association against the managed process tree.
                         failure_stage = (
                             f"block_{block['block_index']}_{role}_colocation"
                         )
                         live_disc = collector.discover(attach_gpu_telemetry=True)
+                        managed_pids = (
+                            proc.get_managed_pids()
+                            if hasattr(proc, "get_managed_pids")
+                            else ({proc.pid} if proc.pid is not None else set())
+                        )
+                        nvml_gpu_pids = list(live_disc.gpu_process_pids)
+                        matched_gpu_pids = sorted(managed_pids & set(nvml_gpu_pids))
+                        verified_target_pid = (
+                            matched_gpu_pids[0] if matched_gpu_pids else None
+                        )
                         coloc = verify_gpu_colocation(
                             endpoint_url=endpoint_url,
                             explicit_colocation_confirmed=True,
@@ -1202,12 +1552,18 @@ def execute_sequential_experiment(
                                 if live_disc.profile
                                 else gpu_uuid
                             ),
-                            target_pid=proc.pid,
-                            gpu_process_pids=live_disc.gpu_process_pids,
+                            target_pid=verified_target_pid,
+                            gpu_process_pids=nvml_gpu_pids,
+                            allowed_target_pids=managed_pids,
                         )
-                        if not coloc.attach_gpu_telemetry:
+                        if (
+                            not coloc.attach_gpu_telemetry
+                            or verified_target_pid is None
+                        ):
                             raise ServerLifecycleError(
-                                f"GPU-to-vLLM co-location failed for {role} PID {proc.pid}."
+                                f"GPU-to-vLLM co-location failed for {role}: no managed PID "
+                                f"({sorted(managed_pids)}) found in NVML GPU PIDs "
+                                f"({nvml_gpu_pids})."
                             )
 
                         adapter = make_adapter(endpoint_url)
@@ -1254,6 +1610,11 @@ def execute_sequential_experiment(
                                     "trial_order": trial_order,
                                     "pre_block_env": pre_env,
                                     "server_pid": proc.pid,
+                                    "managed_pids": sorted(managed_pids),
+                                    "nvml_gpu_pids": nvml_gpu_pids,
+                                    "matched_gpu_pids": matched_gpu_pids,
+                                    "verified_gpu_pid": verified_target_pid,
+                                    "colocation_status": coloc.association_status,
                                 },
                                 provenance=ProvenanceTag.MEASURED,
                             )

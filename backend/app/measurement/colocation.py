@@ -24,6 +24,7 @@ def verify_gpu_colocation(
     gpu_uuid: str | None = None,
     target_pid: int | None = None,
     gpu_process_pids: list[int] | None = None,
+    allowed_target_pids: set[int] | list[int] | None = None,
 ) -> CoLocationVerification:
     """Verify whether host NVML telemetry can safely attach to the target inference server.
 
@@ -31,6 +32,8 @@ def verify_gpu_colocation(
     - Never trust ``localhost`` / ``127.0.0.1`` URLs (SSH tunnels/proxies mask remote hosts).
     - Require ``explicit_colocation_confirmed=True``.
     - Where supported, verify ``gpu_uuid`` and ``target_pid`` presence in NVML GPU process list.
+    - When ``allowed_target_pids`` is supplied, ``target_pid`` must also belong to that
+      verified managed PID set.
     - When unverified, mark association ``UNAVAILABLE`` and disable GPU telemetry attachment.
     """
     collector_host_id, collector_hostname = get_collector_host_identity()
@@ -79,6 +82,29 @@ def verify_gpu_colocation(
             collector_host_id=collector_host_id,
             collector_hostname=collector_hostname,
             gpu_uuid=None,
+            target_pid=target_pid,
+            gpu_process_pids=pids,
+            process_gpu_associated=False,
+            association_status="UNAVAILABLE",
+            attach_gpu_telemetry=False,
+            provenance=ProvenanceTag.UNAVAILABLE,
+            warnings=warnings,
+        )
+
+    if allowed_target_pids is not None and (
+        target_pid is None or target_pid not in set(allowed_target_pids)
+    ):
+        warnings.append(
+            "Target PID is not in the verified managed process tree. "
+            "GPU-to-vLLM association is marked UNAVAILABLE; arbitrary GPU PIDs are rejected."
+        )
+        return CoLocationVerification(
+            endpoint_url=endpoint_url,
+            is_localhost_url=is_local_url,
+            explicit_colocation_confirmed=True,
+            collector_host_id=collector_host_id,
+            collector_hostname=collector_hostname,
+            gpu_uuid=gpu_uuid,
             target_pid=target_pid,
             gpu_process_pids=pids,
             process_gpu_associated=False,

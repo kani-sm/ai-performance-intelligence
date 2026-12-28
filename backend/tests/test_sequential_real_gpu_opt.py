@@ -414,7 +414,9 @@ def test_managed_process_startup_exit_health_timeout_port_reuse_and_termination_
         sleep_fn=clock3.sleep,
     )
     p_stubborn._proc = stubborn
-    with pytest.raises(mod.ServerLifecycleError, match="Failed to confirm termination"):
+    with pytest.raises(
+        mod.ServerLifecycleError, match="Failed to confirm full process-tree termination"
+    ):
         p_stubborn.stop()
     assert stubborn.terminated is True
     assert stubborn.killed is True
@@ -581,3 +583,401 @@ def test_sequential_counterbalanced_ordering_config_mismatch_and_secret_redactio
     )
     with pytest.raises(ValueError, match="managed-lifecycle"):
         mod.validate_run_mode_safety(seq_args)
+
+
+# ---------------------------------------------------------------------------
+# Process-tree lifecycle & GPU co-location hardening tests
+# ---------------------------------------------------------------------------
+
+
+class _FakeNoSuchProcess(Exception):
+    pass
+
+
+class _FakeAccessDenied(Exception):
+    pass
+
+
+class _FakePsProcess:
+    """Deterministic fake psutil.Process supporting tree, create_time, and races."""
+
+    def __init__(
+        self,
+        pid: int,
+        create_time: float = 100.0,
+        *,
+        running: bool = True,
+        children: list[_FakePsProcess] | None = None,
+        ignore_terminate: bool = False,
+        ignore_kill: bool = False,
+        deny_access: bool = False,
+        vanished: bool = False,
+        children_error: Exception | None = None,
+    ) -> None:
+        self.pid = pid
+        self._create_time = create_time
+        self._running = running
+        self._children = list(children or [])
+        self.ignore_terminate = ignore_terminate
+        self.ignore_kill = ignore_kill
+        self.deny_access = deny_access
+        self.vanished = vanished
+        self.children_error = children_error
+        self.terminated = False
+        self.killed = False
+
+    def is_running(self) -> bool:
+        if self.vanished:
+            raise _FakeNoSuchProcess(self.pid)
+        if self.deny_access:
+            raise _FakeAccessDenied(self.pid)
+        return self._running
+
+    def create_time(self) -> float:
+        if self.vanished:
+            raise _FakeNoSuchProcess(self.pid)
+        if self.deny_access:
+            raise _FakeAccessDenied(self.pid)
+        return self._create_time
+
+    def children(self, recursive: bool = True) -> list[_FakePsProcess]:
+        if self.children_error is not None:
+            raise self.children_error
+        if not recursive:
+            return list(self._children)
+        out: list[_FakePsProcess] = []
+        for child in self._children:
+            out.append(child)
+            out.extend(child.children(recursive=True))
+        return out
+
+    def terminate(self) -> None:
+        if self.vanished:
+            raise _FakeNoSuchProcess(self.pid)
+        if self.deny_access:
+            raise _FakeAccessDenied(self.pid)
+        self.terminated = True
+        if not self.ignore_terminate:
+            self._running = False
+
+    def kill(self) -> None:
+        if self.vanished:
+            raise _FakeNoSuchProcess(self.pid)
+        if self.deny_access:
+            raise _FakeAccessDenied(self.pid)
+        self.killed = True
+        if not self.ignore_kill:
+            self._running = False
+
+
+class _FakePsutil:
+    NoSuchProcess = _FakeNoSuchProcess
+    AccessDenied = _FakeAccessDenied
+
+    def __init__(self, procs: dict[int, _FakePsProcess]) -> None:
+        self._procs = procs
+
+    def Process(self, pid: int) -> _FakePsProcess:
+        if pid not in self._procs:
+            raise _FakeNoSuchProcess(pid)
+        return self._procs[pid]
+
+
+class _FakeTreeProc:
+    """Fake managed process exposing a specific root+child managed PID set."""
+
+    def __init__(
+        self,
+        role: str,
+        command: str,
+        root_pid: int,
+        managed_pids: set[int],
+        tracker: dict[str, Any],
+    ) -> None:
+        self.role = role
+        self.command = command
+        self.pid = root_pid
+        self._managed_pids = set(managed_pids)
+        self._tracker = tracker
+        self.alive = False
+
+    def start_and_wait_healthy(self) -> dict[str, Any]:
+        assert self._tracker["active"] == 0
+        self.alive = True
+        self._tracker["active"] += 1
+        return {"role": self.role, "pid": self.pid, "status": "HEALTHY"}
+
+    def get_managed_pids(self) -> set[int]:
+        return set(self._managed_pids) if self.alive else set()
+
+    def stop(self) -> dict[str, Any]:
+        if self.alive:
+            self.alive = False
+            self._tracker["active"] -= 1
+            return {
+                "role": self.role,
+                "pid": self.pid,
+                "status": "STOPPED",
+                "shutdown_verified": True,
+            }
+        return {"role": self.role, "pid": self.pid, "status": "NOT_STARTED"}
+
+
+def test_posix_launch_sets_start_new_session_and_shell_false() -> None:
+    mod = _load_mod()
+    captured_kwargs: dict[str, Any] = {}
+    root = _FakePsProcess(500, create_time=10.0)
+    fake_ps = _FakePsutil({500: root})
+
+    def _popen(_argv: list[str], **kwargs: Any) -> _FakePopen:
+        captured_kwargs.update(kwargs)
+        return _FakePopen(500)
+
+    proc = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        popen_fn=_popen,
+        health_check_fn=lambda _u: _u == "ok",
+        monotonic_fn=_FakeClock().monotonic,
+        sleep_fn=_FakeClock().sleep,
+        psutil_module=fake_ps,
+        is_posix=True,
+        getpgid_fn=lambda pid: pid,
+    )
+    # Flip health check to False (port clean) then True (healthy after launch).
+    checks = iter([False, True])
+    proc._health_check_fn = lambda _u: next(checks)
+    rec = proc.start_and_wait_healthy()
+    assert captured_kwargs["shell"] is False
+    assert captured_kwargs["start_new_session"] is True
+    assert rec["session_pgid"] == 500
+
+
+def test_managed_root_with_gpu_child_and_unrelated_pid_colocation(tmp_path: Path) -> None:
+    mod = _load_mod()
+
+    # 1. NVML reports child PID (2002), NOT root PID (2001): succeeds when child is managed.
+    db_ok = _migrate_tmp_db(tmp_path, "child_ok.db")
+    tracker_ok: dict[str, Any] = {"active": 0}
+    summary_ok = mod.execute_sequential_experiment(
+        baseline_launch_command=BASE_CMD,
+        candidate_launch_command=CAND_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        model_name="Qwen/Qwen2.5-1.5B-Instruct",
+        repetitions=3,
+        seed=42,
+        output_dir=tmp_path / "out_child_ok",
+        database_url=db_ok,
+        process_factory=lambda role, cmd: _FakeTreeProc(role, cmd, 2001, {2001, 2002}, tracker_ok),
+        collector_factory=lambda: _FakeCollector(gpu_pids=[2002]),
+        adapter_factory=lambda url: _FakeAdapter(url),
+        runner_factory=lambda _a, sess, _s, rid: _FakeRunner(
+            sess, tps=100.0 if "BASELINE" in rid else 110.0
+        ),
+        quality_probe_fn=lambda **_kw: (_perfect_outputs(), {}),
+    )
+    assert summary_ok["status"] == "COMPLETED"
+    assert tracker_ok["active"] == 0
+
+    # Verify verified_gpu_pid recorded on persisted BenchmarkRun snapshot is child PID 2002.
+    engine = create_engine(db_ok)
+    try:
+        with Session(engine) as sess:
+            runs = sess.query(BenchmarkRun).all()
+            assert runs
+            for r in runs:
+                env = r.environment_snapshot_json or {}
+                assert env["verified_gpu_pid"] == 2002
+                assert env["managed_pids"] == [2001, 2002]
+                assert env["colocation_status"] == "VERIFIED"
+    finally:
+        engine.dispose()
+
+    # 2. NVML reports unrelated GPU PID (8888): co-location fails safely & cleans up.
+    db_bad = _migrate_tmp_db(tmp_path, "unrelated_pid.db")
+    tracker_bad: dict[str, Any] = {"active": 0}
+    summary_bad = mod.execute_sequential_experiment(
+        baseline_launch_command=BASE_CMD,
+        candidate_launch_command=CAND_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        model_name="Qwen/Qwen2.5-1.5B-Instruct",
+        repetitions=3,
+        seed=42,
+        output_dir=tmp_path / "out_unrelated",
+        database_url=db_bad,
+        process_factory=lambda role, cmd: _FakeTreeProc(role, cmd, 2001, {2001, 2002}, tracker_bad),
+        collector_factory=lambda: _FakeCollector(gpu_pids=[8888]),
+        adapter_factory=lambda url: _FakeAdapter(url),
+    )
+    assert summary_bad["status"] == "FAILED"
+    assert summary_bad["final_decision"] == OptimizationDecision.EXPERIMENT_FAILED.value
+    assert tracker_bad["active"] == 0
+    assert "no managed PID" in (summary_bad["failure_reason"] or "")
+
+
+def test_graceful_and_forced_descendant_shutdown_and_root_exited_first() -> None:
+    mod = _load_mod()
+
+    # Case A: Graceful shutdown of root + child + grandchild.
+    grandchild = _FakePsProcess(703, create_time=12.0)
+    child = _FakePsProcess(702, create_time=11.0, children=[grandchild])
+    root = _FakePsProcess(701, create_time=10.0, children=[child])
+    unrelated = _FakePsProcess(999, create_time=5.0)
+    ps = _FakePsutil({701: root, 702: child, 703: grandchild, 999: unrelated})
+    popen_proc = _FakePopen(701)
+
+    clock = _FakeClock()
+    mgr = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=2.0,
+        monotonic_fn=clock.monotonic,
+        sleep_fn=clock.sleep,
+        psutil_module=ps,
+        is_posix=False,
+    )
+    mgr._proc = popen_proc
+    assert mgr.get_managed_pids() == {701, 702, 703}
+    rec = mgr.stop()
+    assert rec["shutdown_verified"] is True
+    assert rec["descendant_pids"] == [702, 703]
+    assert rec["termination_method"] == "tree_terminate"
+    assert child.terminated and grandchild.terminated and popen_proc.terminated
+    assert not unrelated.terminated and not unrelated.killed and unrelated.is_running()
+
+    # Case B: Descendant ignores terminate and requires forced kill.
+    stubborn_child = _FakePsProcess(802, create_time=21.0, ignore_terminate=True)
+    root_b = _FakePsProcess(801, create_time=20.0, children=[stubborn_child])
+    ps_b = _FakePsutil({801: root_b, 802: stubborn_child})
+    popen_b = _FakePopen(801)
+    clock_b = _FakeClock()
+    mgr_b = mod.ManagedVLLMProcess(
+        role="candidate",
+        command=CAND_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock_b.monotonic,
+        sleep_fn=clock_b.sleep,
+        psutil_module=ps_b,
+        is_posix=False,
+    )
+    mgr_b._proc = popen_b
+    mgr_b.capture_process_tree()
+    rec_b = mgr_b.stop()
+    assert rec_b["shutdown_verified"] is True
+    assert rec_b["force_killed_pids"] == [802]
+    assert stubborn_child.terminated and stubborn_child.killed
+    assert not stubborn_child.is_running()
+
+    # Case C: Root exits early while managed descendant remains alive.
+    orphan_child = _FakePsProcess(902, create_time=31.0)
+    root_c = _FakePsProcess(901, create_time=30.0, children=[orphan_child])
+    ps_c = _FakePsutil({901: root_c, 902: orphan_child})
+    popen_c = _FakePopen(901)
+    clock_c = _FakeClock()
+    mgr_c = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock_c.monotonic,
+        sleep_fn=clock_c.sleep,
+        psutil_module=ps_c,
+        is_posix=False,
+    )
+    mgr_c._proc = popen_c
+    # Capture tree while root is alive, then simulate root dying while child lives.
+    mgr_c.capture_process_tree()
+    popen_c._returncode = 0
+    root_c._running = False
+    rec_c = mgr_c.stop()
+    assert rec_c["shutdown_verified"] is True
+    assert orphan_child.terminated and not orphan_child.is_running()
+
+
+def test_surviving_descendant_fails_verification_and_races_handled_safely() -> None:
+    mod = _load_mod()
+
+    # Case A: Descendant survives both terminate and kill -> shutdown_verified=False + raises.
+    immortal = _FakePsProcess(602, create_time=41.0, ignore_terminate=True, ignore_kill=True)
+    root = _FakePsProcess(601, create_time=40.0, children=[immortal])
+    ps = _FakePsutil({601: root, 602: immortal})
+    clock = _FakeClock()
+    mgr = mod.ManagedVLLMProcess(
+        role="candidate",
+        command=CAND_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock.monotonic,
+        sleep_fn=clock.sleep,
+        psutil_module=ps,
+        is_posix=False,
+    )
+    mgr._proc = _FakePopen(601)
+    mgr.capture_process_tree()
+    with pytest.raises(mod.ServerLifecycleError, match="surviving PIDs"):
+        mgr.stop()
+    assert mgr.record["shutdown_verified"] is False
+    assert mgr.record["surviving_pids"] == [602]
+
+    # Case B: PID reuse (create_time mismatch) must NOT signal the unrelated new process.
+    reused_unrelated = _FakePsProcess(555, create_time=9999.0)
+    root_reuse = _FakePsProcess(554, create_time=10.0)
+    ps_reuse = _FakePsutil({554: root_reuse, 555: reused_unrelated})
+    clock_r = _FakeClock()
+    mgr_r = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock_r.monotonic,
+        sleep_fn=clock_r.sleep,
+        psutil_module=ps_reuse,
+        is_posix=False,
+    )
+    mgr_r._proc = _FakePopen(554)
+    mgr_r._tracked_identities = {554: 10.0, 555: 11.0}  # 555 originally had ct=11.0!
+    rec_r = mgr_r.stop()
+    assert rec_r["shutdown_verified"] is True
+    assert not reused_unrelated.terminated and not reused_unrelated.killed
+
+    # Case C: NoSuchProcess race succeeds cleanly; AccessDenied fails verification honestly.
+    vanished = _FakePsProcess(444, create_time=15.0, vanished=True)
+    root_v = _FakePsProcess(443, create_time=14.0, children=[vanished])
+    ps_v = _FakePsutil({443: root_v, 444: vanished})
+    clock_v = _FakeClock()
+    mgr_v = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock_v.monotonic,
+        sleep_fn=clock_v.sleep,
+        psutil_module=ps_v,
+        is_posix=False,
+    )
+    mgr_v._proc = _FakePopen(443)
+    rec_v = mgr_v.stop()
+    assert rec_v["shutdown_verified"] is True
+
+    denied = _FakePsProcess(334, create_time=15.0, deny_access=True)
+    root_d = _FakePsProcess(333, create_time=14.0, children=[denied])
+    ps_d = _FakePsutil({333: root_d, 334: denied})
+    clock_d = _FakeClock()
+    mgr_d = mod.ManagedVLLMProcess(
+        role="baseline",
+        command=BASE_CMD,
+        endpoint_url="http://127.0.0.1:8000",
+        shutdown_timeout_s=1.0,
+        monotonic_fn=clock_d.monotonic,
+        sleep_fn=clock_d.sleep,
+        psutil_module=ps_d,
+        is_posix=False,
+    )
+    mgr_d._proc = _FakePopen(333)
+    with pytest.raises(mod.ServerLifecycleError, match="access-denied"):
+        mgr_d.stop()
+    assert mgr_d.record["shutdown_verified"] is False
+    assert 334 in mgr_d.record["access_denied_pids"]
