@@ -60,6 +60,13 @@ flowchart TD
 
 TGI, Ollama, SGLang, authentication, multi-tenancy, billing, and customer-side remote agents are explicitly excluded from the initial MVP.
 
+## Database Initialization and Health vs. Readiness
+
+- **Deterministic SQLite path:** The default database URL resolves relative to `backend/` (`backend/ai_perf_intel.db`), not the process working directory. Starting FastAPI from the repository root or `backend/` targets the same SQLite file. `AIPI_DATABASE_URL` overrides the default (relative SQLite URLs resolve against `backend/`; absolute SQLite paths, `:memory:`, and non-SQLite URLs are preserved).
+- **Alembic as schema authority:** Application startup never runs `Base.metadata.create_all()` or auto-applies migrations. Alembic (`backend/alembic/`) is the sole mechanism for creating or altering the schema. Importing `app.data` registers all ORM models on `Base.metadata` for inspection.
+- **Liveness/connectivity (`GET /api/v1/health`):** Returns HTTP `200` with `status: "ok"` when the FastAPI process is alive and `SELECT 1` succeeds against the database (even if tables have not yet been migrated).
+- **Readiness (`GET /api/v1/ready`):** Returns HTTP `200` (`status: "ready"`) only when database connectivity succeeds, `alembic_version` exists, all 7 expected application tables exist, and the schema revision matches the single Alembic head revision. Otherwise returns HTTP `503` (`status: "not_ready"`) with structured issue codes and no credentials or filesystem paths.
+
 ## Data Provenance Contract
 
 Every metric sample and diagnostic finding carries exactly one provenance tag: `MEASURED`, `SIMULATED`, `ESTIMATED`, `THEORETICAL`, or `UNAVAILABLE`. See [DATA_MODEL.md](./DATA_MODEL.md) and [MEASUREMENT_METHODOLOGY.md](./MEASUREMENT_METHODOLOGY.md).

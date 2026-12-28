@@ -3,9 +3,9 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
-from app.core.config import get_settings
+from app.core.config import get_settings, resolve_database_url
 from app.data import models  # noqa: F401
 from app.data.base import Base
 
@@ -14,16 +14,20 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Allow programmatic URL override (e.g., pytest temp DB) while defaulting to settings.
-if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url)
-
 target_metadata = Base.metadata
+
+
+def _get_effective_url() -> str:
+    """Use programmatic sqlalchemy.url override when supplied, else app settings."""
+    configured_url = config.get_main_option("sqlalchemy.url")
+    if configured_url and configured_url.strip():
+        return resolve_database_url(configured_url)
+    return get_settings().database_url
 
 
 def run_migrations_offline() -> None:
     """Run migrations in offline mode."""
-    url = config.get_main_option("sqlalchemy.url")
+    url = _get_effective_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -38,11 +42,8 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in online mode."""
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    url = _get_effective_url()
+    connectable = create_engine(url, poolclass=pool.NullPool, future=True)
 
     with connectable.connect() as connection:
         context.configure(

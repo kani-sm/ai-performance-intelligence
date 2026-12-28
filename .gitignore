@@ -18,6 +18,7 @@ backend/.venv/
 *.db-wal
 *.sqlite
 *.sqlite3
+*.db.bak
 
 # Environment & secrets
 .env

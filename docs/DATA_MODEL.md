@@ -1,6 +1,12 @@
 # Data Model
 
-All canonical entities are implemented with SQLAlchemy 2 ORM models (`backend/app/data/models.py`), validated with Pydantic v2 schemas (`backend/app/data/schemas.py`), and managed via Alembic migrations on SQLite. Primary keys are UUID strings for portability and safe external references.
+All canonical entities are implemented with SQLAlchemy 2 ORM models (`backend/app/data/models.py`), validated with Pydantic v2 schemas (`backend/app/data/schemas.py`), and managed exclusively via Alembic migrations (`backend/alembic/`) on SQLite. Primary keys are UUID strings for portability and safe external references.
+
+- Default SQLite file: `backend/ai_perf_intel.db` (resolved relative to `backend/`, independent of working directory).
+- Override via `AIPI_DATABASE_URL`; relative SQLite paths resolve against `backend/`, while absolute paths, `:memory:`, and non-SQLite URLs are preserved unchanged.
+- Application startup never calls `Base.metadata.create_all()`. Apply migrations explicitly with `alembic upgrade head` from `backend/`.
+- Foreign-key enforcement (`PRAGMA foreign_keys=ON`) is enabled on every runtime SQLite connection.
+- `GET /api/v1/ready` verifies `alembic_version`, the current head revision, and all 7 tables below (`model_specs`, `hardware_profiles`, `workloads`, `benchmark_runs`, `metric_samples`, `bottleneck_findings`, `experiment_comparisons`).
 
 ## Entity Overview
 
