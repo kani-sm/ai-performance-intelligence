@@ -118,7 +118,60 @@ Raw per-trial JSONs, quality probe outputs, and `summary.json` are written under
 
 ---
 
-## 6. Provenance & Remaining Limitations
+## 6. Execution Modes: Concurrent vs. Sequential (Prompt 05.2)
+
+[run_real_gpu_optimization_experiment.py](file:///c:/ai-performance-intelligence/scripts/run_real_gpu_optimization_experiment.py) supports two explicit live execution modes via `--execution-mode`:
+
+| Mode | Active vLLM Servers | Best For | Safety Authorization Flag |
+| --- | --- | --- | --- |
+| `concurrent` (default) | 2 user-managed servers | Multi-GPU or large-VRAM GPUs | `--i-confirm-separate-servers` |
+| `sequential` | 1 managed subprocess at a time | Single GPU lacking VRAM for 2 servers (e.g., Tesla T4 16 GB) | `--i-confirm-managed-lifecycle` |
+
+### Sequential Lifecycle Safety & Failure Recovery
+- Refuses to start if `/health` already responds on the target port (never silently reuses an existing server).
+- Spawns via `subprocess.Popen(argv, shell=False)` after validating launch commands contain no secrets.
+- Records PID, redacted command, startup timestamp, startup duration, exit code, termination method, and `shutdown_verified`.
+- Verifies NVML PID-to-GPU association (`verify_gpu_colocation`) before benchmarking; aborts and terminates its own child PID on mismatch.
+- Uses `terminate()` → bounded wait → `kill()` strictly on the managed child PID, refusing to launch the next server if shutdown is not verified.
+- Runs counterbalanced blocks (`ABBA` / `BAAB` with randomized starting role via `--block-strategy counterbalanced`, default) across `>= 3` repetitions per config, recording pre/post GPU temperature, power, utilization, and VRAM snapshots.
+- Explicitly tags sequential results `simultaneous_paired_trials: false` — sequential blocks mitigate monotonic drift but are **not** simultaneous paired trials.
+- On startup failure, health timeout, co-location failure, benchmark error, or quality evaluation failure, shuts down any active managed process and persists `OptimizationExperiment(status="FAILED")` and `OptimizationOutcome(final_decision="EXPERIMENT_FAILED")` with partial trial metadata.
+
+### Exact CLI Invocation for Sequential Real-GPU Experiment (`max-num-seqs`)
+
+```bash
+python scripts/run_real_gpu_optimization_experiment.py run \
+  --execution-mode sequential \
+  --baseline-url http://127.0.0.1:8000 \
+  --baseline-launch-command "vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8000 --dtype float16 --max-num-seqs 128" \
+  --candidate-launch-command "vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8000 --dtype float16 --max-num-seqs 64" \
+  --model-name Qwen/Qwen2.5-1.5B-Instruct \
+  --model-revision <EXACT_MODEL_REV> \
+  --tokenizer-revision <EXACT_TOKENIZER_REV> \
+  --expected-diff-flag max-num-seqs \
+  --block-strategy counterbalanced \
+  --repetitions 3 \
+  --seed 42 \
+  --confirm-colocation \
+  --i-confirm-managed-lifecycle
+```
+
+### Read-Only Sequential Plan Preview (CPU-safe)
+
+```bash
+python scripts/run_real_gpu_optimization_experiment.py plan \
+  --execution-mode sequential \
+  --block-strategy counterbalanced \
+  --finding-id 83684785-a0dc-40b1-9333-72d280d809e4 \
+  --baseline-config-json '{"dtype":"float16","max-num-seqs":128}' \
+  --candidate-delta-json '{"max-num-seqs":64}' \
+  --repetitions 3 \
+  --seed 42
+```
+
+---
+
+## 7. Provenance & Remaining Limitations
 
 - **Provenance legend:** `MEASURED` (live server/NVML observation), `SIMULATED` (unit tests/synthetic only), `ESTIMATED` (recommendation rationale/model-derived), `THEORETICAL` (spec sheet/compute capability reference), `UNAVAILABLE` (missing signal such as unattached GPU or profiler-derived achieved DRAM bandwidth).
 - **Achieved DRAM bandwidth:** Not available via NVML activity percentages; remains `UNAVAILABLE` unless valid profiler counters are collected.
