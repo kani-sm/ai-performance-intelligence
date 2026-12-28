@@ -280,6 +280,8 @@ class BottleneckFinding(TimestampMixin, Base):
     missing_evidence_json: Mapped[list[str] | dict[str, Any] | None] = mapped_column(
         JSON, nullable=True
     )
+    alternative_explanations: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    suggested_next_measurement: Mapped[str | None] = mapped_column(Text, nullable=True)
     provenance: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
 
     benchmark_run: Mapped[BenchmarkRun] = relationship(back_populates="bottleneck_findings")

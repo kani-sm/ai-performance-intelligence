@@ -49,6 +49,17 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
             "ix_benchmark_runs_artifact_sha256",
             "ix_benchmark_runs_experiment_config",
         }.issubset(br_indexes)
+
+        bf_columns = {col["name"] for col in inspect(engine).get_columns("bottleneck_findings")}
+        assert {"alternative_explanations", "suggested_next_measurement"}.issubset(bf_columns)
+    finally:
+        engine.dispose()
+
+    command.downgrade(alembic_cfg, "0003_experiment_artifact_fields")
+    engine = create_engine(f"sqlite:///{db_path}")
+    try:
+        bf_columns = {col["name"] for col in inspect(engine).get_columns("bottleneck_findings")}
+        assert {"alternative_explanations", "suggested_next_measurement"}.isdisjoint(bf_columns)
     finally:
         engine.dispose()
 

@@ -148,6 +148,7 @@ def evaluate_rule_a_kv_cache_and_preemption(
     ]
 
     if missing:
+        next_meas = "Scrape vllm:kv_cache_usage_perc and vllm:num_preemptions_total during the run."
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_A_CATEGORY,
@@ -165,6 +166,8 @@ def evaluate_rule_a_kv_cache_and_preemption(
             },
             limitations_json=limitations,
             missing_evidence_json=missing,
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=ProvenanceTag.UNAVAILABLE,
         )
         return DiagnosticAssessment(
@@ -172,9 +175,7 @@ def evaluate_rule_a_kv_cache_and_preemption(
             finding=finding,
             categorical_confidence="UNAVAILABLE",
             alternative_explanations=alternatives,
-            suggested_next_measurement=(
-                "Scrape vllm:kv_cache_usage_perc and vllm:num_preemptions_total during the run."
-            ),
+            suggested_next_measurement=next_meas,
         )
 
     preempt_vals = [float(s.value) for s in preempt_samples if s.value is not None]
@@ -217,6 +218,10 @@ def evaluate_rule_a_kv_cache_and_preemption(
     }
 
     if preempt_delta > 0.0:
+        next_meas = (
+            "Profile request token lengths and test --gpu-memory-utilization / "
+            "--max-model-len in export mode."
+        )
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_A_CATEGORY,
@@ -232,13 +237,15 @@ def evaluate_rule_a_kv_cache_and_preemption(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=[],
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
         )
-        next_meas = (
-            "Profile request token lengths and test --gpu-memory-utilization / "
-            "--max-model-len in export mode."
-        )
     else:
+        next_meas = (
+            "If validating preemption behavior, increase concurrent token demand or reduce "
+            "memory budget on an isolated candidate server."
+        )
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_A_CATEGORY,
@@ -254,11 +261,9 @@ def evaluate_rule_a_kv_cache_and_preemption(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=[],
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
-        )
-        next_meas = (
-            "If validating preemption behavior, increase concurrent token demand or reduce "
-            "memory budget on an isolated candidate server."
         )
 
     return DiagnosticAssessment(
@@ -323,6 +328,10 @@ def evaluate_rule_b_queueing_saturation(
     ]
 
     if not has_server_path and not has_client_path:
+        next_meas = (
+            "Capture open-loop arrival/dispatch rates, client queue delay, "
+            "and vLLM waiting metrics."
+        )
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_B_CATEGORY,
@@ -337,6 +346,8 @@ def evaluate_rule_b_queueing_saturation(
             thresholds_json={"confidence_category": "UNAVAILABLE"},
             limitations_json=limitations,
             missing_evidence_json=missing,
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=ProvenanceTag.UNAVAILABLE,
         )
         return DiagnosticAssessment(
@@ -344,10 +355,7 @@ def evaluate_rule_b_queueing_saturation(
             finding=finding,
             categorical_confidence="UNAVAILABLE",
             alternative_explanations=alternatives,
-            suggested_next_measurement=(
-                "Capture open-loop arrival/dispatch rates, client queue delay, "
-                "and vLLM waiting metrics."
-            ),
+            suggested_next_measurement=next_meas,
         )
 
     eff_wait_samples = wait_samples or cap_wait
@@ -424,6 +432,7 @@ def evaluate_rule_b_queueing_saturation(
             if ttft_to_tpot_ratio is not None
             else " Streaming TTFT/TPOT unavailable."
         )
+        next_meas = "Run an open-loop arrival-rate sweep capturing streaming TTFT and TPOT."
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_B_CATEGORY,
@@ -440,10 +449,12 @@ def evaluate_rule_b_queueing_saturation(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=missing,
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
         )
-        next_meas = "Run an open-loop arrival-rate sweep capturing streaming TTFT and TPOT."
     else:
+        next_meas = None
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_B_CATEGORY,
@@ -457,9 +468,10 @@ def evaluate_rule_b_queueing_saturation(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=missing,
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
         )
-        next_meas = None
 
     return DiagnosticAssessment(
         rule_id="RULE_B_QUEUEING_AND_SCHEDULING_SATURATION",
@@ -515,6 +527,10 @@ def evaluate_rule_c_memory_bandwidth_decode(
     ]
 
     if missing:
+        next_meas = (
+            "Collect achieved DRAM bytes/sec using validated Nsight Compute / hardware "
+            "profiler counters and populate verified peak_memory_bandwidth_gbps."
+        )
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_C_CATEGORY,
@@ -536,6 +552,8 @@ def evaluate_rule_c_memory_bandwidth_decode(
             },
             limitations_json=limitations,
             missing_evidence_json=missing,
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=ProvenanceTag.UNAVAILABLE,
         )
         return DiagnosticAssessment(
@@ -549,10 +567,7 @@ def evaluate_rule_c_memory_bandwidth_decode(
                 "dcgm_dram_active_samples": len(dcgm_dram),
             },
             alternative_explanations=alternatives,
-            suggested_next_measurement=(
-                "Collect achieved DRAM bytes/sec using validated Nsight Compute / hardware "
-                "profiler counters and populate verified peak_memory_bandwidth_gbps."
-            ),
+            suggested_next_measurement=next_meas,
         )
 
     assert peak_bw is not None
@@ -597,6 +612,9 @@ def evaluate_rule_c_memory_bandwidth_decode(
     }
 
     if bw_ratio >= min_bw_utilization_ratio and mean_sm <= max_sm_util_pct:
+        next_meas = (
+            "Evaluate decode batch size sweep or weight/KV precision options in export mode."
+        )
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_C_CATEGORY,
@@ -612,12 +630,12 @@ def evaluate_rule_c_memory_bandwidth_decode(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=[],
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
         )
-        next_meas = (
-            "Evaluate decode batch size sweep or weight/KV precision options in export mode."
-        )
     else:
+        next_meas = None
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=RULE_C_CATEGORY,
@@ -633,9 +651,10 @@ def evaluate_rule_c_memory_bandwidth_decode(
             thresholds_json=thresholds,
             limitations_json=limitations,
             missing_evidence_json=[],
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
             provenance=prov,
         )
-        next_meas = None
 
     return DiagnosticAssessment(
         rule_id="RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE",

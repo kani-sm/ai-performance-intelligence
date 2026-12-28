@@ -219,6 +219,8 @@ class BottleneckFindingCreate(_StrictBase):
     thresholds_json: dict[str, Any] | None = None
     limitations_json: list[str] | dict[str, Any] | None = None
     missing_evidence_json: list[str] | dict[str, Any] | None = None
+    alternative_explanations: list[str] | None = None
+    suggested_next_measurement: str | None = None
     provenance: ProvenanceTag
 
     @model_validator(mode="after")
