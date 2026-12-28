@@ -1,0 +1,16 @@
+# Pinned dependency set for Linux NVIDIA GPU validation (CUDA 12.4 baseline).
+# Do NOT blindly upgrade vLLM without verifying matching PyTorch and CUDA driver compatibility.
+#
+# Target matrix tested/documented for this MVP baseline:
+#   - OS: Linux x86_64 (Ubuntu 22.04+ / 24.04+)
+#   - Driver: >= 550.54.14 (CUDA 12.4 compatible)
+#   - Python: 3.11 or 3.12 (avoid untested Python 3.13 wheels on older vLLM releases)
+#   - vLLM: 0.7.3 (ships matching PyTorch/CUDA 12.4 wheels via PyPI)
+#
+# Install inside an isolated venv via deployment/gpu/setup.sh.
+
+vllm==0.7.3
+nvidia-ml-py==12.560.30
+psutil==6.1.1
+httpx==0.28.1
+pydantic==2.10.6
