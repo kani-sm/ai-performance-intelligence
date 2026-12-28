@@ -1,0 +1,120 @@
+"""Unit tests for scripts/run_real_gpu_optimization_experiment.py safety & control helpers.
+
+NOTE: These are CPU-only unit tests verifying script guardrails and planning logic.
+They do NOT constitute real NVIDIA GPU validation.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPT_PATH = REPO_ROOT / "scripts" / "run_real_gpu_optimization_experiment.py"
+
+
+def _load_script_module():
+    spec = importlib.util.spec_from_file_location("run_real_gpu_opt", SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["run_real_gpu_opt"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_config_hash_is_deterministic_and_order_independent() -> None:
+    mod = _load_script_module()
+    h1 = mod.canonical_config_hash({"dtype": "float16", "max-num-seqs": 64})
+    h2 = mod.canonical_config_hash({"max-num-seqs": 64, "dtype": "float16"})
+    h3 = mod.canonical_config_hash({"dtype": "float16", "max-num-seqs": 128})
+    assert h1 == h2
+    assert h1 != h3
+
+
+def test_randomized_trial_schedule_enforces_min_reps_and_balance() -> None:
+    mod = _load_script_module()
+    with pytest.raises(ValueError, match=">= 3"):
+        mod.build_randomized_trial_schedule(2, seed=42)
+
+    s1 = mod.build_randomized_trial_schedule(3, seed=42)
+    s2 = mod.build_randomized_trial_schedule(3, seed=42)
+    assert s1 == s2
+    assert len(s1) == 6
+    assert sum(1 for item in s1 if item["role"] == "baseline") == 3
+    assert sum(1 for item in s1 if item["role"] == "candidate") == 3
+    assert [item["trial_order"] for item in s1] == list(range(6))
+
+
+def test_run_mode_safety_guards_reject_unsafe_invocations() -> None:
+    mod = _load_script_module()
+    base_args = [
+        "run",
+        "--baseline-url",
+        "http://127.0.0.1:8000",
+        "--candidate-url",
+        "http://127.0.0.1:8001",
+        "--baseline-launch-command",
+        "vllm serve m --max-num-seqs 128",
+        "--candidate-launch-command",
+        "vllm serve m --max-num-seqs 64",
+        "--baseline-pid",
+        "100",
+        "--candidate-pid",
+        "200",
+        "--model-name",
+        "m",
+    ]
+    with pytest.raises(ValueError, match="separate-servers"):
+        mod.validate_run_mode_safety(mod.parse_args(base_args))
+
+    with pytest.raises(ValueError, match="separate server endpoints"):
+        mod.validate_run_mode_safety(
+            mod.parse_args(
+                [
+                    *base_args,
+                    "--i-confirm-separate-servers",
+                    "--confirm-colocation",
+                    "--candidate-url",
+                    "http://127.0.0.1:8000",
+                ]
+            )
+        )
+
+    with pytest.raises(ValueError, match="confirm-colocation"):
+        mod.validate_run_mode_safety(mod.parse_args([*base_args, "--i-confirm-separate-servers"]))
+
+    with pytest.raises(ValueError, match="credentials"):
+        mod.validate_run_mode_safety(
+            mod.parse_args(
+                [
+                    *base_args,
+                    "--i-confirm-separate-servers",
+                    "--confirm-colocation",
+                    "--candidate-launch-command",
+                    "vllm serve m --api-key sk-secret1234567890",
+                ]
+            )
+        )
+
+
+def test_plan_mode_against_real_colab_db_is_read_only() -> None:
+    db_path = Path(__file__).resolve().parents[1] / "ai_perf_intel.db"
+    if not db_path.exists():
+        pytest.skip("Runtime Colab DB not present.")
+    mod = _load_script_module()
+    plan = mod.build_experiment_plan(
+        finding_id="83684785-a0dc-40b1-9333-72d280d809e4",
+        baseline_config={"dtype": "float16", "max-num-seqs": 128},
+        candidate_config_delta={"max-num-seqs": 64},
+        repetitions_per_config=3,
+        seed=42,
+        database_url=f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true",
+    )
+    assert plan["mode"] == "PLAN_ONLY_NO_GPU_EXECUTED"
+    assert plan["diff_and_hashes"]["single_dimension_change"] is True
+    assert plan["export_artifact"]["applied_status"] == "NOT_APPLIED_EXPORT_ONLY"
+    assert plan["export_artifact"]["external_server_restarted"] is False
+    assert len(plan["randomized_trial_schedule"]) == 6

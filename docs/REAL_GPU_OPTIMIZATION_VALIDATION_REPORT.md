@@ -1,0 +1,126 @@
+# Real GPU Optimization Validation Report (Prompt 05.1)
+
+**Overall Status:** `INCOMPLETE — NO PHYSICAL NVIDIA GPU AVAILABLE IN THIS ENVIRONMENT`
+
+> [!IMPORTANT]
+> Per `AGENTS.md` Sections 4 and 12 and Prompt 05.1 Section 14, real-GPU validation has **not** been executed in this session because this Windows workstation has no NVIDIA GPU (`nvidia-smi` is not installed) and no rented Linux GPU host / live vLLM endpoint is attached. No synthetic or simulated observations have been substituted, and no outcome has been manually forced or persisted into `backend/ai_perf_intel.db`.
+
+---
+
+## 1. Environment Checked
+
+- **Execution host:** Windows workstation (CPU-only; `nvidia-smi` not recognized).
+- **Physical NVIDIA GPU present:** `NO` (`UNAVAILABLE`).
+- **Live vLLM baseline/candidate servers attached:** `NO` (`UNAVAILABLE`).
+- **Runtime database state (`backend/ai_perf_intel.db`):** Alembic head `0005_experimentation_and_quality`, integrity `ok`, `7` `benchmark_runs`, `61,486` `metric_samples`, `7` `bottleneck_findings`, `0` `optimization_recommendations`, `0` `optimization_experiments`, `0` `quality_evaluations`, `0` `optimization_outcomes`.
+
+---
+
+## 2. Persisted Finding & Read-Only Recommendation Preview
+
+A read-only dry run (`persist=False`) was executed against the existing persisted Google Colab finding:
+
+- **Finding ID:** `83684785-a0dc-40b1-9333-72d280d809e4`
+- **BenchmarkRun ID:** `RUN_C_BASELINE_R2` (`experiment_id = EXPERIMENT_C_PROMPT_LENGTH`)
+- **Category / Status / Severity / Provenance:** `CAPACITY_RELATED_SCHEDULER_QUEUING` / `DETECTED` / `MEDIUM` / `MEASURED`
+- **Model:** `Qwen/Qwen2.5-1.5B-Instruct` (`model_revision = NULL`, `tokenizer_revision = NULL`)
+- **Hardware:** `Tesla T4`, UUID `GPU-cfc63cec-e5d6-08dd-681c-20671a9be988` (`compute_capability = NULL`, `memory_capacity_gb = NULL`, `peak_memory_bandwidth_gbps = NULL`)
+- **Reported vLLM version:** `0.34.0` (externally supplied Colab session metadata; not independently verified from launch command)
+
+Read-only output from `generate_recommendations_for_findings(..., persist=False)`:
+
+| Recommendation Title | Status | Proposed Flag | Compute Capability Check | Estimated Impact |
+| --- | --- | --- | --- | --- |
+| Evaluate higher `--gpu-memory-utilization` budget for KV cache | `PROPOSED` | `--gpu-memory-utilization 0.9` | `7.5` (`THEORETICAL_GPU_MODEL_REFERENCE`) | `Unknown — requires experiment` |
+| Bound `--max-model-len` to 4480 tokens for target workload | `PROPOSED` | `--max-model-len 4480` | `7.5` (`THEORETICAL_GPU_MODEL_REFERENCE`) | `Unknown — requires experiment` |
+| Evaluate bounded `--max-num-seqs` to control active KV-cache demand | `PROPOSED` | `--max-num-seqs 64` | `7.5` (`THEORETICAL_GPU_MODEL_REFERENCE`) | `Unknown — requires experiment` |
+| Evaluate FP8 KV cache (`--kv-cache-dtype fp8`) | `BLOCKED` | `--kv-cache-dtype fp8` | `7.5` < `8.9` (`BLOCKED`) | `Unknown — requires experiment` |
+
+**Compatible alternatives surfaced for blocked FP8 KV cache on T4 (`SM 7.5`):** Tune `--gpu-memory-utilization`, `--max-model-len`, or `--max-num-seqs` instead of FP8 KV cache on pre-Ada GPUs.
+
+---
+
+## 3. Why Historical Colab Artifacts Cannot Substitute for Prompt 05.1
+
+Existing imported runs under `EXPERIMENT_C_PROMPT_LENGTH` (`RUN_C_BASELINE_R2/R3/R4` vs `RUN_C_CANDIDATE_R1/R5/R6`) **do not** satisfy a Prompt 05.1 single-dimension server optimization experiment because:
+
+1. They varied **workload prompt length** (`3055` vs `1024` tokens), not a single vLLM server configuration flag.
+2. `full_vllm_launch_command` is `NULL` on all 7 persisted runs (baseline flags and rollback command cannot be verified).
+3. `collector_host_id` is `NULL` (co-location cannot be independently established from artifact metadata).
+4. `model_revision`, `tokenizer_revision`, and ModelSpec architecture fields are `NULL`.
+5. No `aipi_eval_v1` output quality evaluations were captured for either configuration.
+
+---
+
+## 4. Prompt 05.1 Acceptance Criteria Status
+
+| # | Criterion | Status | Notes |
+| --- | --- | --- | --- |
+| 1 | Real NVIDIA GPU independently identified | **NOT RUN (GPU REQUIRED)** | Local host is CPU-only (`nvidia-smi` unavailable). |
+| 2 | GPU/server co-location established | **NOT RUN (GPU REQUIRED)** | Requires co-located Linux GPU host + PID-to-GPU NVML match. |
+| 3 | Persisted recommendation selected & verified | **PARTIAL** | Read-only preview verified against `83684785-a0dc-40b1-9333-72d280d809e4`; not persisted yet until live experiment runs. |
+| 4 | Baseline & candidate executed on real server | **NOT RUN (GPU REQUIRED)** | No live vLLM servers available. |
+| 5 | >= 3 independent trials per configuration | **NOT RUN (GPU REQUIRED)** | Script enforces >= 3 randomized balanced trials. |
+| 6 | Trial-level performance data preserved | **NOT RUN (GPU REQUIRED)** | Runner writes per-trial raw JSON outside Git and persists `BenchmarkRun`s. |
+| 7 | Same quality dataset evaluated on both configs | **NOT RUN (GPU REQUIRED)** | Script queries identical `aipi_eval_v1` prompts with identical sampling params. |
+| 8 | Performance & quality comparisons reproducible | **PARTIAL** | Reproducible CLI harness & unit tests implemented; live comparison pending GPU. |
+| 9 | Final outcome persisted & retrievable via API | **NOT RUN (GPU REQUIRED)** | Zero synthetic outcomes written to `backend/ai_perf_intel.db`. |
+| 10 | Report accurately describes results & limitations | **PASS** | All gaps, provenance, and blockers explicitly documented. |
+
+---
+
+## 5. Reproducible Execution Commands (Linux NVIDIA GPU Host)
+
+A dedicated execution harness was added at [run_real_gpu_optimization_experiment.py](file:///c:/ai-performance-intelligence/scripts/run_real_gpu_optimization_experiment.py).
+
+### Step A — CPU-safe Export Mode Plan (already runnable locally)
+
+```bash
+python scripts/run_real_gpu_optimization_experiment.py plan \
+  --finding-id 83684785-a0dc-40b1-9333-72d280d809e4 \
+  --baseline-config-json '{"dtype":"float16","max-num-seqs":128}' \
+  --candidate-delta-json '{"max-num-seqs":64}' \
+  --repetitions 3 \
+  --seed 42
+```
+
+### Step B — Start Two Separate User-Managed vLLM Servers (Linux GPU Host)
+
+Do **not** restart an external production server. Start baseline and candidate separately (recording exact PIDs and full commands without secrets):
+
+```bash
+# Baseline server (example: --max-num-seqs 128)
+vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8000 --dtype float16 --max-num-seqs 128
+# Candidate server (example: single-dimension change to --max-num-seqs 64)
+vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8001 --dtype float16 --max-num-seqs 64
+```
+
+### Step C — Execute Randomized Real-GPU Experiment, Quality Probes, and Persistence
+
+```bash
+python scripts/run_real_gpu_optimization_experiment.py run \
+  --baseline-url http://127.0.0.1:8000 \
+  --candidate-url http://127.0.0.1:8001 \
+  --baseline-launch-command "vllm serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 --max-num-seqs 128" \
+  --candidate-launch-command "vllm serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 --max-num-seqs 64" \
+  --baseline-pid <BASELINE_PID> \
+  --candidate-pid <CANDIDATE_PID> \
+  --model-name Qwen/Qwen2.5-1.5B-Instruct \
+  --model-revision <EXACT_MODEL_REV> \
+  --tokenizer-revision <EXACT_TOKENIZER_REV> \
+  --repetitions 3 \
+  --seed 42 \
+  --confirm-colocation \
+  --i-confirm-separate-servers
+```
+
+Raw per-trial JSONs, quality probe outputs, and `summary.json` are written under `data/traces/opt_experiments/<EXPERIMENT_ID>/` (outside Git), while normalized `BenchmarkRun`, `QualityEvaluation`, `ExperimentComparison`, and `OptimizationOutcome` records are persisted via SQLite/SQLAlchemy and retrievable from `/api/v1/experiments/optimization` and `/api/v1/outcomes`.
+
+---
+
+## 6. Provenance & Remaining Limitations
+
+- **Provenance legend:** `MEASURED` (live server/NVML observation), `SIMULATED` (unit tests/synthetic only), `ESTIMATED` (recommendation rationale/model-derived), `THEORETICAL` (spec sheet/compute capability reference), `UNAVAILABLE` (missing signal such as unattached GPU or profiler-derived achieved DRAM bandwidth).
+- **Achieved DRAM bandwidth:** Not available via NVML activity percentages; remains `UNAVAILABLE` unless valid profiler counters are collected.
+- **Quality dataset scope:** `aipi_eval_v1` (15 deterministic probes) detects gross regressions only and does **not** measure general LLM quality.
+- **Next required action:** Provision or connect a rented Linux NVIDIA GPU host, run Steps B–C above, and update this report with the real `MEASURED` baseline vs. candidate comparison, quality gate result, and persisted outcome ID.
