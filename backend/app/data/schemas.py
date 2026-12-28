@@ -8,11 +8,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.core.enums import (
     BenchmarkStatus,
+    ConfigVerificationStatus,
     ExperimentOutcome,
     FindingSeverity,
     FindingStatus,
+    OptimizationDecision,
+    OptimizationExperimentStatus,
     ProvenanceTag,
+    QualityEvaluationStatus,
     QualityStatus,
+    RecommendationStatus,
 )
 from app.core.security import validate_launch_command_no_secrets
 
@@ -267,5 +272,100 @@ class ExperimentComparisonCreate(_StrictBase):
 
 class ExperimentComparisonRead(ExperimentComparisonCreate):
     id: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class OptimizationRecommendationRead(_StrictBase):
+    id: str
+    baseline_benchmark_id: str
+    finding_ids_json: list[str]
+    category: str
+    title: str
+    evidence_summary_json: dict[str, Any]
+    suggested_config_change_json: dict[str, Any]
+    hardware_compatibility_json: dict[str, Any]
+    vllm_compatibility_json: dict[str, Any]
+    model_compatibility_json: dict[str, Any]
+    requires_restart: bool
+    expected_direction: str
+    estimated_performance_impact: str
+    risks_json: list[str]
+    validation_procedure_json: list[str]
+    status: RecommendationStatus
+    provenance: ProvenanceTag
+    created_at: datetime
+    updated_at: datetime
+
+
+class OptimizationExperimentRead(_StrictBase):
+    id: str
+    name: str
+    recommendation_id: str | None = None
+    baseline_run_id: str
+    candidate_run_id: str | None = None
+    baseline_repetition_group_id: str | None = None
+    candidate_repetition_group_id: str | None = None
+    workload_id: str
+    model_spec_id: str
+    hardware_profile_id: str
+    baseline_config_json: dict[str, Any]
+    proposed_candidate_config_json: dict[str, Any]
+    actual_applied_config_json: dict[str, Any] | None = None
+    flag_diff_json: dict[str, Any]
+    export_artifact_json: dict[str, Any] | None = None
+    config_verification_status: ConfigVerificationStatus
+    config_verification_details_json: dict[str, Any] | None = None
+    changed_dimensions_count: int
+    status: OptimizationExperimentStatus
+    failure_reason: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class QualityEvaluationRead(_StrictBase):
+    id: str
+    experiment_id: str | None = None
+    benchmark_run_id: str | None = None
+    role: str
+    dataset_id: str
+    dataset_version: str
+    prompt_template_id: str
+    sampling_params_json: dict[str, Any]
+    model_revision: str | None = None
+    quantization_method: str | None = None
+    model_artifact: str | None = None
+    evaluator_type: str
+    evaluator_metadata_json: dict[str, Any] | None = None
+    sample_count: int
+    metrics_json: dict[str, Any]
+    item_results_json: list[dict[str, Any]]
+    provenance: ProvenanceTag
+    status: QualityEvaluationStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+class OptimizationOutcomeRead(_StrictBase):
+    id: str
+    experiment_id: str
+    comparison_id: str | None = None
+    baseline_config_json: dict[str, Any]
+    candidate_config_json: dict[str, Any]
+    actual_applied_config_json: dict[str, Any] | None = None
+    hardware_snapshot_json: dict[str, Any]
+    workload_snapshot_json: dict[str, Any]
+    model_snapshot_json: dict[str, Any]
+    benchmark_results_json: dict[str, Any]
+    statistical_comparison_json: dict[str, Any]
+    baseline_quality_eval_id: str | None = None
+    candidate_quality_eval_id: str | None = None
+    quality_comparison_json: dict[str, Any] | None = None
+    acceptance_thresholds_json: dict[str, Any]
+    quality_status: QualityStatus
+    final_decision: OptimizationDecision
+    failure_reasons_json: list[str]
+    prediction_error_json: dict[str, Any] | None = None
+    provenance: ProvenanceTag
     created_at: datetime
     updated_at: datetime

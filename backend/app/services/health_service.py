@@ -19,6 +19,10 @@ EXPECTED_APPLICATION_TABLES: tuple[str, ...] = (
     "metric_samples",
     "bottleneck_findings",
     "experiment_comparisons",
+    "optimization_recommendations",
+    "optimization_experiments",
+    "quality_evaluations",
+    "optimization_outcomes",
 )
 ALEMBIC_VERSION_TABLE = "alembic_version"
 

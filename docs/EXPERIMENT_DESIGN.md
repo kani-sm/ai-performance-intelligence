@@ -30,3 +30,11 @@ Hold these fixed unless the variable is the explicit experiment diff:
 ## Outcome Gating
 
 An `ExperimentComparison` records `flag_diff_json`, `performance_delta_json`, quality evaluation fields, `quality_status`, and `outcome`. An optimization must **never** be marked `IMPROVED` solely from throughput or latency gains when output quality is `UNVERIFIED` or `DEGRADED`.
+
+## Implemented Experimentation Workflow (Step 5)
+
+- **Capability registry (`app.experimentation.capability_registry`)**: Allowlisted vLLM flags, version checks, hardware compatibility rules (blocking native FP8 W8A8 and FP8 KV cache on SM < 8.9 such as A10/T4, BF16 on SM < 8.0, and redundant `--enable-prefix-caching` on vLLM >= 0.8.0), and safe `shlex.join` command building.
+- **Recommendations (`app.experimentation.recommendations`)**: Generated strictly from persisted `DETECTED` `BottleneckFinding` IDs with `estimated_performance_impact = "Unknown — requires experiment"`.
+- **Export Mode (`app.experimentation.export_mode`)**: Emits launch command, flag diff, compatibility report, restart requirement, rollback command, and reproduction instructions without restarting external servers. Verifies observed candidate configuration (`VERIFIED` / `MISMATCH` / `UNVERIFIED`).
+- **Statistical comparison (`app.experimentation.comparison`)**: Independent trial-level means, std devs, 95% CIs, Welch's difference CIs, CV noise flags, and explicit `UNAVAILABLE` achieved DRAM bandwidth when profiler counters are absent.
+- **Persisted outcomes (`app.experimentation.outcomes`)**: Stores `OptimizationOutcome` decisions (`OPTIMIZATION_ACCEPTED`, `QUALITY_REJECTED`, `QUALITY_UNVERIFIED`, `PERFORMANCE_REGRESSED`, `EXPERIMENT_FAILED`, `CONFIG_MISMATCH`, `INCONCLUSIVE`, `NEUTRAL`).

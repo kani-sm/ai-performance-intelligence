@@ -89,3 +89,61 @@ class ExperimentOutcome(StrEnum):
     INCONCLUSIVE = "INCONCLUSIVE"
     UNVERIFIED_QUALITY = "UNVERIFIED_QUALITY"
     BLOCKED_BY_QUALITY = "BLOCKED_BY_QUALITY"
+
+
+class RecommendationStatus(StrEnum):
+    """Lifecycle states for hardware-aware optimization recommendations."""
+
+    PROPOSED = "PROPOSED"
+    BLOCKED = "BLOCKED"
+    EXPORTED = "EXPORTED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+class OptimizationExperimentStatus(StrEnum):
+    """Lifecycle states for optimization experiments."""
+
+    DRAFT = "DRAFT"
+    EXPORTED = "EXPORTED"
+    CANDIDATE_ATTACHED = "CANDIDATE_ATTACHED"
+    COMPARED = "COMPARED"
+    FAILED = "FAILED"
+    COMPLETED = "COMPLETED"
+
+
+class ConfigVerificationStatus(StrEnum):
+    """Verification status comparing proposed vs. actually observed candidate flags."""
+
+    UNVERIFIED = "UNVERIFIED"
+    VERIFIED = "VERIFIED"
+    MISMATCH = "MISMATCH"
+
+
+class QualityEvaluationStatus(StrEnum):
+    """Execution status of a quality evaluation run."""
+
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    INCOMPLETE = "INCOMPLETE"
+
+
+class QualityGateDecision(StrEnum):
+    """Acceptance gate decision derived from baseline vs. candidate quality evaluation."""
+
+    QUALITY_PASS = "QUALITY_PASS"
+    QUALITY_REJECTED = "QUALITY_REJECTED"
+    QUALITY_UNVERIFIED = "QUALITY_UNVERIFIED"
+    QUALITY_INCONCLUSIVE = "QUALITY_INCONCLUSIVE"
+
+
+class OptimizationDecision(StrEnum):
+    """Final persisted optimization outcome decision."""
+
+    OPTIMIZATION_ACCEPTED = "OPTIMIZATION_ACCEPTED"
+    QUALITY_REJECTED = "QUALITY_REJECTED"
+    QUALITY_UNVERIFIED = "QUALITY_UNVERIFIED"
+    PERFORMANCE_REGRESSED = "PERFORMANCE_REGRESSED"
+    EXPERIMENT_FAILED = "EXPERIMENT_FAILED"
+    CONFIG_MISMATCH = "CONFIG_MISMATCH"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    NEUTRAL = "NEUTRAL"

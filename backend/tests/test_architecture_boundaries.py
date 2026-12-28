@@ -25,6 +25,12 @@ def test_intelligence_never_imports_measurement() -> None:
     assert not forbidden, f"Intelligence must not import measurement: {forbidden}"
 
 
+def test_experimentation_never_imports_measurement() -> None:
+    imports = _imported_modules(APP_DIR / "experimentation")
+    forbidden = {m for m in imports if m == "app.measurement" or m.startswith("app.measurement.")}
+    assert not forbidden, f"Experimentation must not import measurement: {forbidden}"
+
+
 def test_data_and_core_stay_framework_independent() -> None:
     for pkg in ("data", "core"):
         imports = _imported_modules(APP_DIR / pkg)

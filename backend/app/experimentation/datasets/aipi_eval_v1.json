@@ -1,0 +1,134 @@
+{
+  "dataset_id": "aipi_eval_v1",
+  "version": "1.0.0",
+  "prompt_template_id": "plain_direct_v1",
+  "description": "Small deterministic regression probe dataset covering QA reference, exact match, structured JSON, classification, and short factual tasks.",
+  "intended_use": "Detect gross regressions caused by inference optimizations (quantization, KV-cache dtype changes, speculative decoding) between paired baseline and candidate servers.",
+  "limitations": [
+    "This 15-item deterministic probe dataset does NOT measure general LLM capability, reasoning depth, safety, or domain expertise.",
+    "Passing this dataset indicates only that no gross regression was detected on these specific probes.",
+    "Replace or expand with workload-representative evaluation suites for production acceptance decisions."
+  ],
+  "items": [
+    {
+      "item_id": "qa_01",
+      "task_type": "qa_reference",
+      "prompt": "What protocol uses port 443 by default for encrypted web traffic? Answer concisely.",
+      "reference_answer": "HTTPS"
+    },
+    {
+      "item_id": "qa_02",
+      "task_type": "qa_reference",
+      "prompt": "In linear algebra, what is the identity matrix of size 2x2? Answer as [[a,b],[c,d]].",
+      "reference_answer": "[[1,0],[0,1]]"
+    },
+    {
+      "item_id": "qa_03",
+      "task_type": "qa_reference",
+      "prompt": "Which HTTP status code indicates that a requested resource was not found? Answer with the number only.",
+      "reference_answer": "404"
+    },
+    {
+      "item_id": "em_01",
+      "task_type": "exact_match",
+      "prompt": "Compute 17 * 6. Return only the integer.",
+      "reference_answer": "102"
+    },
+    {
+      "item_id": "em_02",
+      "task_type": "exact_match",
+      "prompt": "Reverse the characters of the word 'tensor'. Return only the reversed word.",
+      "reference_answer": "rosnet"
+    },
+    {
+      "item_id": "em_03",
+      "task_type": "exact_match",
+      "prompt": "How many bits are in 4 bytes? Return only the integer.",
+      "reference_answer": "32"
+    },
+    {
+      "item_id": "json_01",
+      "task_type": "structured_json",
+      "prompt": "Return a JSON object with keys 'service' (string 'vllm') and 'port' (integer 8000). Return JSON only.",
+      "json_schema": {
+        "required": {
+          "service": "str",
+          "port": "int"
+        },
+        "exact_values": {
+          "service": "vllm",
+          "port": 8000
+        }
+      }
+    },
+    {
+      "item_id": "json_02",
+      "task_type": "structured_json",
+      "prompt": "Return a JSON object with keys 'status' (string 'ok') and 'retries' (integer 3). Return JSON only.",
+      "json_schema": {
+        "required": {
+          "status": "str",
+          "retries": "int"
+        },
+        "exact_values": {
+          "status": "ok",
+          "retries": 3
+        }
+      }
+    },
+    {
+      "item_id": "json_03",
+      "task_type": "structured_json",
+      "prompt": "Return a JSON object with keys 'enabled' (boolean true) and 'items' (list of strings ['a', 'b']). Return JSON only.",
+      "json_schema": {
+        "required": {
+          "enabled": "bool",
+          "items": "list"
+        },
+        "exact_values": {
+          "enabled": true,
+          "items": ["a", "b"]
+        }
+      }
+    },
+    {
+      "item_id": "cls_01",
+      "task_type": "classification",
+      "prompt": "Classify the sentiment as POSITIVE, NEGATIVE, or NEUTRAL: 'Latency dropped and errors disappeared completely.' Return one label only.",
+      "reference_answer": "POSITIVE",
+      "allowed_labels": ["POSITIVE", "NEGATIVE", "NEUTRAL"]
+    },
+    {
+      "item_id": "cls_02",
+      "task_type": "classification",
+      "prompt": "Classify the sentiment as POSITIVE, NEGATIVE, or NEUTRAL: 'The server crashed with out-of-memory errors.' Return one label only.",
+      "reference_answer": "NEGATIVE",
+      "allowed_labels": ["POSITIVE", "NEGATIVE", "NEUTRAL"]
+    },
+    {
+      "item_id": "cls_03",
+      "task_type": "classification",
+      "prompt": "Classify the sentiment as POSITIVE, NEGATIVE, or NEUTRAL: 'The benchmark ran on Tuesday at 14:00 UTC.' Return one label only.",
+      "reference_answer": "NEUTRAL",
+      "allowed_labels": ["POSITIVE", "NEGATIVE", "NEUTRAL"]
+    },
+    {
+      "item_id": "fact_01",
+      "task_type": "short_factual",
+      "prompt": "What is the chemical symbol for silicon? Answer with the symbol only.",
+      "reference_answer": "Si"
+    },
+    {
+      "item_id": "fact_02",
+      "task_type": "short_factual",
+      "prompt": "What is the SI unit of electrical power? Answer with the unit name only.",
+      "reference_answer": "watt"
+    },
+    {
+      "item_id": "fact_03",
+      "task_type": "short_factual",
+      "prompt": "Which company created the CUDA parallel computing platform? Answer with the name only.",
+      "reference_answer": "NVIDIA"
+    }
+  ]
+}

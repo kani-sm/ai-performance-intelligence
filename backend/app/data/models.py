@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -18,11 +19,16 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.core.enums import (
     BenchmarkStatus,
+    ConfigVerificationStatus,
     ExperimentOutcome,
     FindingSeverity,
     FindingStatus,
+    OptimizationDecision,
+    OptimizationExperimentStatus,
     ProvenanceTag,
+    QualityEvaluationStatus,
     QualityStatus,
+    RecommendationStatus,
 )
 from app.core.security import validate_launch_command_no_secrets
 from app.data.base import Base, TimestampMixin, generate_uuid, utc_now
@@ -33,6 +39,11 @@ _VALID_FINDING_STATUSES = frozenset(status.value for status in FindingStatus)
 _VALID_FINDING_SEVERITIES = frozenset(sev.value for sev in FindingSeverity)
 _VALID_QUALITY_STATUSES = frozenset(status.value for status in QualityStatus)
 _VALID_EXPERIMENT_OUTCOMES = frozenset(outcome.value for outcome in ExperimentOutcome)
+_VALID_RECOMMENDATION_STATUSES = frozenset(status.value for status in RecommendationStatus)
+_VALID_OPT_EXPERIMENT_STATUSES = frozenset(status.value for status in OptimizationExperimentStatus)
+_VALID_CONFIG_VERIFICATION_STATUSES = frozenset(status.value for status in ConfigVerificationStatus)
+_VALID_QUALITY_EVAL_STATUSES = frozenset(status.value for status in QualityEvaluationStatus)
+_VALID_OPT_DECISIONS = frozenset(decision.value for decision in OptimizationDecision)
 
 
 class ModelSpec(TimestampMixin, Base):
@@ -360,4 +371,295 @@ class ExperimentComparison(TimestampMixin, Base):
     def _validate_outcome(self, _key: str, value: str) -> str:
         if value not in _VALID_EXPERIMENT_OUTCOMES:
             raise ValueError(f"Invalid outcome: {value}")
+        return value
+
+
+class OptimizationRecommendation(TimestampMixin, Base):
+    """Hardware-aware configuration recommendation grounded in real BottleneckFindings."""
+
+    __tablename__ = "optimization_recommendations"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PROPOSED','BLOCKED','EXPORTED','SUPERSEDED')",
+            name="ck_opt_recommendations_status",
+        ),
+        CheckConstraint(
+            "provenance IN ('MEASURED','SIMULATED','ESTIMATED','THEORETICAL','UNAVAILABLE')",
+            name="ck_opt_recommendations_provenance",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    baseline_benchmark_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("benchmark_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    finding_ids_json: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    category: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    evidence_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    suggested_config_change_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    hardware_compatibility_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    vllm_compatibility_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    model_compatibility_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    requires_restart: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    expected_direction: Mapped[str] = mapped_column(String(255), nullable=False)
+    estimated_performance_impact: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="Unknown — requires experiment"
+    )
+    risks_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    validation_procedure_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=RecommendationStatus.PROPOSED.value, index=True
+    )
+    provenance: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ProvenanceTag.ESTIMATED.value, index=True
+    )
+
+    @validates("status")
+    def _validate_status(self, _key: str, value: str) -> str:
+        if value not in _VALID_RECOMMENDATION_STATUSES:
+            raise ValueError(f"Invalid recommendation status: {value}")
+        return value
+
+    @validates("provenance")
+    def _validate_provenance(self, _key: str, value: str) -> str:
+        if value not in _VALID_PROVENANCE_TAGS:
+            raise ValueError(f"Invalid recommendation provenance: {value}")
+        return value
+
+
+class OptimizationExperiment(TimestampMixin, Base):
+    """Baseline vs. candidate optimization experiment with export-mode artifact and verification."""
+
+    __tablename__ = "optimization_experiments"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('DRAFT','EXPORTED','CANDIDATE_ATTACHED','COMPARED','FAILED','COMPLETED')",
+            name="ck_opt_experiments_status",
+        ),
+        CheckConstraint(
+            "config_verification_status IN ('UNVERIFIED','VERIFIED','MISMATCH')",
+            name="ck_opt_experiments_config_verification",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    recommendation_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("optimization_recommendations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    baseline_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("benchmark_runs.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    candidate_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("benchmark_runs.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    baseline_repetition_group_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    candidate_repetition_group_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    workload_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workloads.id", ondelete="RESTRICT"), nullable=False
+    )
+    model_spec_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("model_specs.id", ondelete="RESTRICT"), nullable=False
+    )
+    hardware_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("hardware_profiles.id", ondelete="RESTRICT"), nullable=False
+    )
+    baseline_config_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    proposed_candidate_config_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    actual_applied_config_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    flag_diff_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    export_artifact_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    config_verification_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ConfigVerificationStatus.UNVERIFIED.value, index=True
+    )
+    config_verification_details_json: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    changed_dimensions_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=OptimizationExperimentStatus.DRAFT.value, index=True
+    )
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    @validates("status")
+    def _validate_status(self, _key: str, value: str) -> str:
+        if value not in _VALID_OPT_EXPERIMENT_STATUSES:
+            raise ValueError(f"Invalid optimization experiment status: {value}")
+        return value
+
+    @validates("config_verification_status")
+    def _validate_verification(self, _key: str, value: str) -> str:
+        if value not in _VALID_CONFIG_VERIFICATION_STATUSES:
+            raise ValueError(f"Invalid config_verification_status: {value}")
+        return value
+
+
+class QualityEvaluation(TimestampMixin, Base):
+    """Persisted output quality evaluation against a versioned deterministic dataset."""
+
+    __tablename__ = "quality_evaluations"
+    __table_args__ = (
+        CheckConstraint("role IN ('baseline','candidate')", name="ck_quality_evals_role"),
+        CheckConstraint(
+            "evaluator_type IN ('deterministic','model_graded')",
+            name="ck_quality_evals_evaluator_type",
+        ),
+        CheckConstraint(
+            "status IN ('COMPLETED','FAILED','INCOMPLETE')",
+            name="ck_quality_evals_status",
+        ),
+        CheckConstraint(
+            "provenance IN ('MEASURED','SIMULATED','ESTIMATED','THEORETICAL','UNAVAILABLE')",
+            name="ck_quality_evals_provenance",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    experiment_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("optimization_experiments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    benchmark_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("benchmark_runs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    dataset_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    dataset_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    prompt_template_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    sampling_params_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    model_revision: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    quantization_method: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    model_artifact: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    evaluator_type: Mapped[str] = mapped_column(String(32), nullable=False, default="deterministic")
+    evaluator_metadata_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    item_results_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    provenance: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ProvenanceTag.MEASURED.value, index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=QualityEvaluationStatus.COMPLETED.value, index=True
+    )
+
+    @validates("status")
+    def _validate_status(self, _key: str, value: str) -> str:
+        if value not in _VALID_QUALITY_EVAL_STATUSES:
+            raise ValueError(f"Invalid quality evaluation status: {value}")
+        return value
+
+    @validates("provenance")
+    def _validate_provenance(self, _key: str, value: str) -> str:
+        if value not in _VALID_PROVENANCE_TAGS:
+            raise ValueError(f"Invalid quality evaluation provenance: {value}")
+        return value
+
+
+class OptimizationOutcome(TimestampMixin, Base):
+    """Complete quality-gated optimization outcome linking configs, stats, and quality."""
+
+    __tablename__ = "optimization_outcomes"
+    __table_args__ = (
+        CheckConstraint(
+            "quality_status IN ('VERIFIED','DEGRADED','INCONCLUSIVE','UNVERIFIED')",
+            name="ck_opt_outcomes_quality_status",
+        ),
+        CheckConstraint(
+            "final_decision IN ('OPTIMIZATION_ACCEPTED','QUALITY_REJECTED','QUALITY_UNVERIFIED',"
+            "'PERFORMANCE_REGRESSED','EXPERIMENT_FAILED','CONFIG_MISMATCH','INCONCLUSIVE',"
+            "'NEUTRAL')",
+            name="ck_opt_outcomes_final_decision",
+        ),
+        CheckConstraint(
+            "NOT (final_decision = 'OPTIMIZATION_ACCEPTED' "
+            "AND quality_status IN ('UNVERIFIED','DEGRADED','INCONCLUSIVE'))",
+            name="ck_opt_outcomes_quality_gate",
+        ),
+        CheckConstraint(
+            "provenance IN ('MEASURED','SIMULATED','ESTIMATED','THEORETICAL','UNAVAILABLE')",
+            name="ck_opt_outcomes_provenance",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    experiment_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("optimization_experiments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    comparison_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("experiment_comparisons.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    baseline_config_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    candidate_config_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    actual_applied_config_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    hardware_snapshot_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    workload_snapshot_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    model_snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    benchmark_results_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    statistical_comparison_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    baseline_quality_eval_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("quality_evaluations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    candidate_quality_eval_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("quality_evaluations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    quality_comparison_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    acceptance_thresholds_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    quality_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=QualityStatus.UNVERIFIED.value, index=True
+    )
+    final_decision: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    failure_reasons_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    prediction_error_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    provenance: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ProvenanceTag.MEASURED.value, index=True
+    )
+
+    @validates("quality_status")
+    def _validate_quality_status(self, _key: str, value: str) -> str:
+        if value not in _VALID_QUALITY_STATUSES:
+            raise ValueError(f"Invalid outcome quality_status: {value}")
+        return value
+
+    @validates("final_decision")
+    def _validate_final_decision(self, _key: str, value: str) -> str:
+        if value not in _VALID_OPT_DECISIONS:
+            raise ValueError(f"Invalid final_decision: {value}")
+        return value
+
+    @validates("provenance")
+    def _validate_provenance(self, _key: str, value: str) -> str:
+        if value not in _VALID_PROVENANCE_TAGS:
+            raise ValueError(f"Invalid outcome provenance: {value}")
         return value

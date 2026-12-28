@@ -14,6 +14,16 @@ EXPECTED_TABLES = {
     "metric_samples",
     "bottleneck_findings",
     "experiment_comparisons",
+    "optimization_recommendations",
+    "optimization_experiments",
+    "quality_evaluations",
+    "optimization_outcomes",
+}
+OPT_TABLES = {
+    "optimization_recommendations",
+    "optimization_experiments",
+    "quality_evaluations",
+    "optimization_outcomes",
 }
 
 
@@ -52,6 +62,14 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
 
         bf_columns = {col["name"] for col in inspect(engine).get_columns("bottleneck_findings")}
         assert {"alternative_explanations", "suggested_next_measurement"}.issubset(bf_columns)
+    finally:
+        engine.dispose()
+
+    command.downgrade(alembic_cfg, "0004_finding_enrichment_fields")
+    engine = create_engine(f"sqlite:///{db_path}")
+    try:
+        remaining = set(inspect(engine).get_table_names())
+        assert OPT_TABLES.isdisjoint(remaining)
     finally:
         engine.dispose()
 
