@@ -33,6 +33,35 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path) -> None:
         hw_columns = {col["name"] for col in inspect(engine).get_columns("hardware_profiles")}
         assert "peak_memory_bandwidth_gbps" in hw_columns
         assert "peak_hbm_bandwidth_gbps" not in hw_columns
+
+        br_columns = {col["name"] for col in inspect(engine).get_columns("benchmark_runs")}
+        assert {
+            "experiment_id",
+            "configuration_label",
+            "artifact_filename",
+            "artifact_sha256",
+        }.issubset(br_columns)
+
+        br_indexes = {idx["name"] for idx in inspect(engine).get_indexes("benchmark_runs")}
+        assert {
+            "ix_benchmark_runs_experiment_id",
+            "ix_benchmark_runs_configuration_label",
+            "ix_benchmark_runs_artifact_sha256",
+            "ix_benchmark_runs_experiment_config",
+        }.issubset(br_indexes)
+    finally:
+        engine.dispose()
+
+    command.downgrade(alembic_cfg, "0002_add_queued_benchmark_status")
+    engine = create_engine(f"sqlite:///{db_path}")
+    try:
+        br_columns = {col["name"] for col in inspect(engine).get_columns("benchmark_runs")}
+        assert {
+            "experiment_id",
+            "configuration_label",
+            "artifact_filename",
+            "artifact_sha256",
+        }.isdisjoint(br_columns)
     finally:
         engine.dispose()
 

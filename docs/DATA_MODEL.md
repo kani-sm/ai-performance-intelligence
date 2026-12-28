@@ -57,9 +57,9 @@ Defines reproducible text-generation workload parameters:
 
 ### `BenchmarkRun` (`benchmark_runs`)
 Represents a single independent benchmark trial:
-`id`, `workload_id`, `model_spec_id`, `hardware_profile_id`, `status`, `full_vllm_launch_command`, `vllm_version`, `repetition_group_id`, `repetition_index`, `target_arrival_rate_rps`, `actual_dispatch_rate_rps`, `concurrency`, `max_in_flight_requests`, `overload_policy`, `warmup_request_count`, `measured_request_count`, `model_revision`, `tokenizer_revision`, `collector_host_id`, `gpu_uuid`, `environment_snapshot_json`, `started_at`, `completed_at`, `created_at`, `updated_at`.
+`id`, `workload_id`, `model_spec_id`, `hardware_profile_id`, `status`, `full_vllm_launch_command`, `vllm_version`, `experiment_id`, `configuration_label`, `artifact_filename`, `artifact_sha256`, `repetition_group_id`, `repetition_index`, `target_arrival_rate_rps`, `actual_dispatch_rate_rps`, `concurrency`, `max_in_flight_requests`, `overload_policy`, `warmup_request_count`, `measured_request_count`, `model_revision`, `tokenizer_revision`, `collector_host_id`, `gpu_uuid`, `environment_snapshot_json`, `started_at`, `completed_at`, `created_at`, `updated_at`.
 
-Security rule: `full_vllm_launch_command` is validated to reject embedded credentials, API keys, or tokens.
+Security rule: `full_vllm_launch_command` is validated to reject embedded credentials, API keys, or tokens. Migration `0003_experiment_artifact_fields` added `experiment_id`, `configuration_label`, `artifact_filename`, and `artifact_sha256` with indexes for idempotent experiment grouping and artifact provenance.
 
 ### `MetricSample` (`metric_samples`)
 Stores normalized observations alongside raw metric identity and provenance:

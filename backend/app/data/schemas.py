@@ -132,6 +132,10 @@ class BenchmarkRunCreate(_StrictBase):
     status: BenchmarkStatus = BenchmarkStatus.PENDING
     full_vllm_launch_command: str | None = None
     vllm_version: str | None = Field(default=None, max_length=64)
+    experiment_id: str | None = Field(default=None, max_length=128)
+    configuration_label: str | None = Field(default=None, max_length=64)
+    artifact_filename: str | None = Field(default=None, max_length=255)
+    artifact_sha256: str | None = Field(default=None, max_length=64)
     repetition_group_id: str | None = Field(default=None, max_length=64)
     repetition_index: int | None = Field(default=None, ge=0)
     target_arrival_rate_rps: float | None = Field(default=None, gt=0)

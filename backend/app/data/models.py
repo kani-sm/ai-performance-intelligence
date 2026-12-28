@@ -131,6 +131,7 @@ class BenchmarkRun(TimestampMixin, Base):
             name="ck_benchmark_runs_status",
         ),
         Index("ix_benchmark_runs_group_index", "repetition_group_id", "repetition_index"),
+        Index("ix_benchmark_runs_experiment_config", "experiment_id", "configuration_label"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
@@ -151,6 +152,10 @@ class BenchmarkRun(TimestampMixin, Base):
     )
     full_vllm_launch_command: Mapped[str | None] = mapped_column(Text, nullable=True)
     vllm_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    experiment_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    configuration_label: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    artifact_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     repetition_group_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     repetition_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     target_arrival_rate_rps: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -32,6 +32,11 @@ _VLLM_CANONICAL_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
     ),
     (re.compile(r"num_requests_running$"), "vllm_requests_running", "requests"),
     (re.compile(r"num_requests_waiting$"), "vllm_requests_waiting", "requests"),
+    (
+        re.compile(r"num_requests_waiting_by_reason$"),
+        "vllm_requests_waiting_by_reason",
+        "requests",
+    ),
     (re.compile(r"num_requests_swapped$"), "vllm_requests_swapped", "requests"),
     (re.compile(r"num_preemptions(?:_total)?$"), "vllm_preemptions_total", "count"),
     (re.compile(r"request_success_total$"), "vllm_request_success_total", "requests"),
@@ -42,16 +47,32 @@ _VLLM_CANONICAL_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "seconds",
     ),
     (
+        re.compile(r"request_prefill_time_seconds_(sum|count|bucket)$"),
+        "vllm_request_prefill_time_seconds",
+        "seconds",
+    ),
+    (
+        re.compile(r"request_decode_time_seconds_(sum|count|bucket)$"),
+        "vllm_request_decode_time_seconds",
+        "seconds",
+    ),
+    (
         re.compile(r"time_to_first_token_seconds_(sum|count|bucket)$"),
         "vllm_ttft_seconds",
         "seconds",
     ),
     (
-        re.compile(r"time_per_output_token_seconds_(sum|count|bucket)$"),
+        re.compile(r"(?:request_)?time_per_output_token_seconds_(sum|count|bucket)$"),
         "vllm_tpot_seconds",
         "seconds",
     ),
+    (
+        re.compile(r"inter_token_latency_seconds_(sum|count|bucket)$"),
+        "vllm_itl_seconds",
+        "seconds",
+    ),
     (re.compile(r"e2e_request_latency_seconds_(sum|count|bucket)$"), "vllm_e2e_seconds", "seconds"),
+    (re.compile(r"cache_config_info$"), "vllm_cache_config_info", "info"),
     (re.compile(r"prompt_tokens_total$"), "vllm_prompt_tokens_total", "tokens"),
     (re.compile(r"generation_tokens_total$"), "vllm_generation_tokens_total", "tokens"),
     (
