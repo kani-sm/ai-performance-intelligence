@@ -1376,7 +1376,8 @@ def execute_sequential_experiment(
     *,
     baseline_launch_command: str,
     candidate_launch_command: str,
-    endpoint_url: str,
+    baseline_url: str,
+    candidate_url: str,
     model_name: str,
     model_revision: str | None = None,
     tokenizer_revision: str | None = None,
@@ -1406,6 +1407,12 @@ def execute_sequential_experiment(
     Injecting factories enables full CPU-only unit testing of every lifecycle and failure
     branch without a physical GPU or real vLLM subprocesses.
     """
+    baseline_url = baseline_url.rstrip("/")
+    candidate_url = candidate_url.rstrip("/")
+    if not baseline_url or not candidate_url:
+        raise ValueError("Baseline and candidate endpoints are required.")
+    if baseline_url == candidate_url:
+        raise ValueError("Baseline and candidate endpoints must be distinct.")
     validate_launch_command_no_secrets(baseline_launch_command)
     validate_launch_command_no_secrets(candidate_launch_command)
     if not confirm_colocation:
@@ -1447,7 +1454,7 @@ def execute_sequential_experiment(
         lambda role, cmd: ManagedVLLMProcess(
             role=role,
             command=cmd,
-            endpoint_url=endpoint_url,
+            endpoint_url=baseline_url if role == 'baseline' else candidate_url,
             startup_timeout_s=startup_timeout_s,
             shutdown_timeout_s=shutdown_timeout_s,
         )
@@ -1513,6 +1520,9 @@ def execute_sequential_experiment(
             try:
                 for block in blocks:
                     role = block["role"]
+                    active_endpoint_url = (
+                        baseline_url if role == "baseline" else candidate_url
+                    )
                     is_base = role == "baseline"
                     cmd = (
                         baseline_launch_command if is_base else candidate_launch_command
@@ -1553,7 +1563,7 @@ def execute_sequential_experiment(
                             matched_gpu_pids[0] if matched_gpu_pids else None
                         )
                         coloc = verify_gpu_colocation(
-                            endpoint_url=endpoint_url,
+                            endpoint_url=active_endpoint_url,
                             explicit_colocation_confirmed=True,
                             gpu_uuid=(
                                 live_disc.profile.gpu_uuid
@@ -1574,7 +1584,7 @@ def execute_sequential_experiment(
                                 f"({nvml_gpu_pids})."
                             )
 
-                        adapter = make_adapter(endpoint_url)
+                        adapter = make_adapter(active_endpoint_url)
                         ver_info = adapter.fetch_version()
                         server_versions[role] = ver_info.version
 
@@ -1682,7 +1692,7 @@ def execute_sequential_experiment(
                             )
                             try:
                                 q_outputs, q_errors = probe_fn(
-                                    endpoint_url=endpoint_url,
+                                    endpoint_url=active_endpoint_url,
                                     model_name=model_name,
                                     dataset=dataset,
                                     sampling_params=sampling_params,
@@ -1873,7 +1883,6 @@ def execute_sequential_experiment(
         if engine is not None:
             engine.dispose()
 
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="mode", required=True)
@@ -1976,7 +1985,8 @@ def main(argv: list[str] | None = None) -> int:
         summary = execute_sequential_experiment(
             baseline_launch_command=args.baseline_launch_command,
             candidate_launch_command=args.candidate_launch_command,
-            endpoint_url=args.baseline_url,
+            baseline_url=args.baseline_url,
+            candidate_url=args.candidate_url,
             model_name=args.model_name,
             model_revision=args.model_revision,
             tokenizer_revision=args.tokenizer_revision,

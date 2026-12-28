@@ -313,7 +313,8 @@ def test_successful_sequential_lifecycle_never_runs_both_servers(tmp_path: Path)
     summary = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         model_revision="rev-base",
         tokenizer_revision="tok-base",
@@ -434,7 +435,8 @@ def test_sequential_colocation_failure_persists_failed_outcome(tmp_path: Path) -
     summary = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         repetitions=3,
         seed=42,
@@ -464,7 +466,8 @@ def test_sequential_benchmark_and_quality_failure_and_partial_persistence(tmp_pa
     summary = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         repetitions=3,
         seed=42,
@@ -498,7 +501,8 @@ def test_sequential_benchmark_and_quality_failure_and_partial_persistence(tmp_pa
     summary2 = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         repetitions=3,
         seed=42,
@@ -530,7 +534,8 @@ def test_sequential_counterbalanced_ordering_config_mismatch_and_secret_redactio
             candidate_launch_command=(
                 "vllm serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 --max-model-len 2048"
             ),
-            endpoint_url="http://127.0.0.1:8000",
+            baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
             model_name="Qwen/Qwen2.5-1.5B-Instruct",
             expected_diff_flag="max-num-seqs",
         )
@@ -763,7 +768,8 @@ def test_managed_root_with_gpu_child_and_unrelated_pid_colocation(tmp_path: Path
     summary_ok = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         repetitions=3,
         seed=42,
@@ -800,7 +806,8 @@ def test_managed_root_with_gpu_child_and_unrelated_pid_colocation(tmp_path: Path
     summary_bad = mod.execute_sequential_experiment(
         baseline_launch_command=BASE_CMD,
         candidate_launch_command=CAND_CMD,
-        endpoint_url="http://127.0.0.1:8000",
+        baseline_url="http://127.0.0.1:8000",
+        candidate_url="http://127.0.0.1:8001",
         model_name="Qwen/Qwen2.5-1.5B-Instruct",
         repetitions=3,
         seed=42,
