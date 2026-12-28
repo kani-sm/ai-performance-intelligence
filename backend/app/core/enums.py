@@ -17,10 +17,40 @@ class BenchmarkStatus(StrEnum):
     """Lifecycle states for a single benchmark run."""
 
     PENDING = "PENDING"
+    QUEUED = "QUEUED"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
+
+
+class ExecutionMode(StrEnum):
+    """Supported benchmark load-generation modes."""
+
+    CLOSED_LOOP = "CLOSED_LOOP"
+    OPEN_LOOP = "OPEN_LOOP"
+
+
+class ArrivalProcess(StrEnum):
+    """Supported open-loop arrival processes."""
+
+    FIXED = "FIXED"
+    POISSON = "POISSON"
+
+
+class OverloadPolicy(StrEnum):
+    """Behavior when open-loop arrivals hit max_in_flight_requests."""
+
+    BLOCK = "BLOCK"
+    DROP = "DROP"
+
+
+class CacheControlPolicy(StrEnum):
+    """Prompt prefix cache-control policy for benchmark runs."""
+
+    UNIQUE_PREFIXES = "unique_prefixes"
+    PREFIX_CACHE_HIT = "prefix_cache_hit"
+    DISABLED = "disabled"
 
 
 class FindingStatus(StrEnum):

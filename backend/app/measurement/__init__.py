@@ -1,4 +1,4 @@
-"""Measurement Engine package (facts, adapters, discovery, and telemetry sampling).
+"""Measurement Engine package (facts, adapters, discovery, runner, telemetry, statistics).
 
 This package collects and persists factual observations only. It never diagnoses
 bottlenecks or recommends configuration changes.
@@ -39,18 +39,53 @@ from app.measurement.persistence import (
     persist_model_spec,
 )
 from app.measurement.prometheus import map_vllm_metrics, parse_prometheus_text
+from app.measurement.runner import (
+    BenchmarkRunConfig,
+    BenchmarkRunner,
+    BenchmarkRunResult,
+    RequestExecutor,
+    RequestInvocation,
+    RequestObservation,
+    RequestRecord,
+    build_prompt_with_cache_control,
+    default_environment_snapshot,
+)
 from app.measurement.sampler import TelemetrySampler
+from app.measurement.statistics import (
+    DEFAULT_HIGH_VARIANCE_CV_THRESHOLD,
+    MIN_REPETITIONS_INITIAL,
+    BenchmarkStatisticsSummary,
+    DistributionSummary,
+    RepetitionGroupSummary,
+    percentile,
+    statistics_to_metric_samples,
+    summarize_distribution,
+    summarize_repetition_group,
+    validate_finite_values,
+)
 
 __all__ = [
+    "BenchmarkRunConfig",
+    "BenchmarkRunResult",
+    "BenchmarkRunner",
+    "BenchmarkStatisticsSummary",
     "CoLocationVerification",
     "DCGMProvider",
+    "DEFAULT_HIGH_VARIANCE_CV_THRESHOLD",
+    "DistributionSummary",
     "HardwareDiscoveryCollector",
     "HardwareDiscoveryResult",
+    "MIN_REPETITIONS_INITIAL",
     "MetricAvailabilityEntry",
     "MetricAvailabilityReport",
     "ModelSpecDiscoveryResult",
     "OpenAICompatibleAdapter",
     "RawPrometheusMetric",
+    "RepetitionGroupSummary",
+    "RequestExecutor",
+    "RequestInvocation",
+    "RequestObservation",
+    "RequestRecord",
     "RequestTiming",
     "ServerVersionInfo",
     "SyntheticAdapter",
@@ -60,13 +95,20 @@ __all__ = [
     "WorkloadConfig",
     "WorkloadExecutionResult",
     "build_metric_availability_report",
+    "build_prompt_with_cache_control",
+    "default_environment_snapshot",
     "discover_model_spec",
     "discover_model_spec_from_files",
     "get_collector_host_identity",
     "map_vllm_metrics",
     "parse_prometheus_text",
+    "percentile",
     "persist_hardware_profile",
     "persist_metric_samples",
     "persist_model_spec",
+    "statistics_to_metric_samples",
+    "summarize_distribution",
+    "summarize_repetition_group",
     "verify_gpu_colocation",
+    "validate_finite_values",
 ]

@@ -127,7 +127,7 @@ class BenchmarkRun(TimestampMixin, Base):
     __tablename__ = "benchmark_runs"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('PENDING','RUNNING','COMPLETED','FAILED','CANCELLED')",
+            "status IN ('PENDING','QUEUED','RUNNING','COMPLETED','FAILED','CANCELLED')",
             name="ck_benchmark_runs_status",
         ),
         Index("ix_benchmark_runs_group_index", "repetition_group_id", "repetition_index"),
