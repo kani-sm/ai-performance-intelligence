@@ -589,6 +589,11 @@ def test_sequential_counterbalanced_ordering_config_mismatch_and_secret_redactio
     with pytest.raises(ValueError, match="managed-lifecycle"):
         mod.validate_run_mode_safety(seq_args)
 
+    # Managed lifecycle authorization does not permit the application DB fallback.
+    seq_args.i_confirm_managed_lifecycle = True
+    with pytest.raises(ValueError, match="explicit --database-url"):
+        mod.validate_run_mode_safety(seq_args)
+
 
 # ---------------------------------------------------------------------------
 # Process-tree lifecycle & GPU co-location hardening tests

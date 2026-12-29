@@ -49,6 +49,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
+from app.core.config import DEFAULT_DATABASE_URL, resolve_database_url  # noqa: E402
 from app.core.enums import (  # noqa: E402
     CacheControlPolicy,
     ExecutionMode,
@@ -570,13 +571,20 @@ class ManagedVLLMProcess:
                 alive.append(root_pid)
             return alive, denied_pids
 
+        # Popen owns the root child process. Its poll() result is authoritative
+        # even when psutil cannot inspect the PID (for example, in tests).
+        if (
+            root_pid is not None
+            and self._proc is not None
+            and self._proc.poll() is None
+        ):
+            alive.append(root_pid)
+
         no_such_exc, access_denied_exc = self._psutil_exceptions()
         for pid, expected_ct in sorted(self._tracked_identities.items()):
-            if (
-                pid == root_pid
-                and self._proc is not None
-                and self._proc.poll() is not None
-            ):
+            # Root liveness is determined by the owned Popen handle above.
+            # psutil identity checks remain mandatory for descendants.
+            if pid == root_pid:
                 continue
             try:
                 proc_obj = self._psutil.Process(pid)
@@ -1019,6 +1027,11 @@ def validate_run_mode_safety(args: argparse.Namespace) -> None:
                 "Sequential mode requires --i-confirm-managed-lifecycle authorizing this script "
                 "to start and stop ONLY its own managed baseline/candidate vLLM subprocesses."
             )
+        raw_database_url = getattr(args, "database_url", None)
+        if not raw_database_url or not raw_database_url.strip():
+            raise ValueError("Sequential mode requires an explicit --database-url.")
+        if resolve_database_url(raw_database_url) == DEFAULT_DATABASE_URL:
+            raise ValueError("Sequential mode cannot use the application default database; provide an isolated database URL.")
         base_cfg = parse_vllm_command_flags(args.baseline_launch_command)
         cand_cfg = parse_vllm_command_flags(args.candidate_launch_command)
         expected_flag = getattr(args, "expected_diff_flag", "max-num-seqs")
@@ -1433,6 +1446,11 @@ def execute_sequential_experiment(
             f"Sequential mode requires exactly one changed dimension matching "
             f"'{expected_diff_flag}' (changed_keys={diff_info['changed_keys']})."
         )
+
+    if database_url is None or not database_url.strip():
+        raise ValueError("Sequential experiments require an explicit isolated database_url.")
+    if resolve_database_url(database_url) == DEFAULT_DATABASE_URL:
+        raise ValueError("Sequential experiments cannot use the application default database.")
 
     blocks = build_sequential_block_schedule(
         repetitions, seed=seed, strategy=block_strategy
@@ -1947,6 +1965,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     run_p.add_argument("--shutdown-timeout-s", type=float, default=30.0)
     run_p.add_argument("--dataset-id", default=DEFAULT_DATASET_ID)
     run_p.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR))
+    run_p.add_argument(
+        "--database-url",
+        default=None,
+        help="Required isolated database URL for sequential runs.",
+    )
     run_p.add_argument("--confirm-colocation", action="store_true")
     run_p.add_argument("--i-confirm-separate-servers", action="store_true")
     run_p.add_argument("--i-confirm-managed-lifecycle", action="store_true")
@@ -2001,6 +2024,7 @@ def main(argv: list[str] | None = None) -> int:
             expected_diff_flag=args.expected_diff_flag,
             dataset_id=args.dataset_id,
             output_dir=args.output_dir,
+            database_url=args.database_url,
             startup_timeout_s=args.startup_timeout_s,
             shutdown_timeout_s=args.shutdown_timeout_s,
             confirm_colocation=args.confirm_colocation,
