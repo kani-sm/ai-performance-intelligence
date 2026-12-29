@@ -84,3 +84,29 @@ To prevent tuning and evaluating rules on the same observations:
 - **Held-out validation set (`n=5`):** `RUN_C_BASELINE_R3`, `RUN_C_BASELINE_R4`, `RUN_C_CANDIDATE_R5`, `RUN_C_CANDIDATE_R6`, `RUN_B2_REPEAT_KV_PRESSURE_C80`
 - **Healthy negative control (`Run E`):** **Not yet captured on real GPU hardware.** Negative-control false-positive tests currently run only on isolated unit-test fixtures (`SIMULATED`).
 - **Small-sample limitation:** 2 calibration runs and 5 held-out runs from a single Tesla T4 / Qwen2.5-1.5B-Instruct / vLLM 0.34.0 session cannot establish universal production thresholds.
+
+---
+
+## Extended Diagnostic Rules (Step 4.2 — `backend/app/intelligence/diagnostics.py`)
+
+All extended rules consume only persisted normalized records, preserve provenance tags, require corroborating signals (never diagnosing from a single unrelated metric), and return `INSUFFICIENT_EVIDENCE` when required inputs are absent.
+
+| Rule ID / Category | Required Signals | False-Positive Guard |
+| --- | --- | --- |
+| `GPU_COMPUTE_SATURATION` | `gpu_sm_utilization_pct` + at least one corroborator (`gpu_power_watts`, `vllm_requests_running`, or `output_tokens_per_sec`) | Never infers compute saturation from SM % alone; flags co-saturation when achieved DRAM BW is also high |
+| `KV_CACHE_PRESSURE` | `vllm_kv_cache_usage_ratio` + (`vllm_requests_running` or `capacity` waiting) | High VRAM allocation alone **never** implies KV-cache pressure; never claims preemption (deferred to Rule A) |
+| `DECODE_VS_PREFILL_BOTTLENECK` | Server prefill/decode histograms OR streaming `client_ttft_mean_ms` + `client_tpot_mean_ms` + `output_length` | Marks TTFT/TPOT decomposition as `ESTIMATED`; returns `INSUFFICIENT_EVIDENCE` when absent |
+| `CPU_HOST_BOTTLENECK` | `cpu_utilization_pct` + `gpu_sm_utilization_pct` (+ active request check) | Never infers CPU bottleneck from high CPU % alone, low GPU % alone, or idle windows |
+| `INSUFFICIENT_OR_UNRELIABLE_EVIDENCE` | `MetricSample` set | Flags empty runs, high `UNAVAILABLE` ratio, non-finite/out-of-range counters, and mixed `SIMULATED` + `MEASURED` provenance |
+
+### Unified Suite & Read-Only APIs
+- `run_diagnostic_suite(session, benchmark_id)` executes all 9 assessments read-only and returns `DiagnosticSuiteReport`.
+- `GET /api/v1/benchmarks/{benchmark_id}/diagnostics` exposes `DiagnosticSuiteReport` without mutating the DB.
+- `GET /api/v1/benchmarks/{benchmark_id}/roofline` exposes `RooflineResult` (returning `UNAVAILABLE` with exact `missing_inputs` when specs are incomplete).
+
+### Running Intelligence Tests
+```bash
+cd backend
+.\.venv\Scripts\python.exe -m pytest tests\test_intelligence_queuing.py tests\test_intelligence_rules_and_validation.py tests\test_intelligence_diagnostics.py tests\test_roofline.py tests\test_architecture_boundaries.py -v
+```
+Note: All unit tests in `test_intelligence_diagnostics.py` use deterministic `SIMULATED` fixtures unless explicitly labeled read-only Colab DB checks. There is **no** A100 capture in this repository; the only real-GPU artifacts present are the Google Colab Tesla T4 (`Qwen/Qwen2.5-1.5B-Instruct`, vLLM `0.34.0`) traces.

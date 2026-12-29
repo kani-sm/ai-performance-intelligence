@@ -1,7 +1,7 @@
 """Read-only REST API endpoints for benchmarks, metrics, findings, experiments, and catalog data."""
 
 from collections import defaultdict
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
@@ -28,6 +28,12 @@ from app.data.schemas import (
     MetricSampleRead,
     ModelSpecRead,
     WorkloadRead,
+)
+from app.intelligence import (
+    DiagnosticSuiteReport,
+    RooflineResult,
+    evaluate_roofline,
+    run_diagnostic_suite,
 )
 
 router = APIRouter(tags=["catalog"])
@@ -296,4 +302,88 @@ def list_model_specs(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get(
+    "/benchmarks/{benchmark_id}/diagnostics",
+    response_model=DiagnosticSuiteReport,
+    summary="Run read-only diagnostic suite against persisted normalized observations",
+)
+def get_benchmark_diagnostics(
+    benchmark_id: str,
+    db: Session = Depends(get_db),
+) -> DiagnosticSuiteReport:
+    if db.get(BenchmarkRun, benchmark_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Benchmark run not found: {benchmark_id}",
+        )
+    return run_diagnostic_suite(db, benchmark_id)
+
+
+@router.get(
+    "/benchmarks/{benchmark_id}/roofline",
+    response_model=RooflineResult,
+    summary="Compute analytical roofline bounds from persisted HardwareProfile and ModelSpec",
+)
+def get_benchmark_roofline(
+    benchmark_id: str,
+    phase: Literal["decode", "prefill"] = Query(default="decode"),
+    batch_size: int | None = Query(default=None, gt=0),
+    prompt_length: int | None = Query(default=None, gt=0),
+    output_length: int | None = Query(default=None, gt=0),
+    precision: str | None = Query(default=None, max_length=64),
+    db: Session = Depends(get_db),
+) -> RooflineResult:
+    run = db.get(BenchmarkRun, benchmark_id)
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Benchmark run not found: {benchmark_id}",
+        )
+    hw = run.hardware_profile
+    ms = run.model_spec
+    wl = run.workload
+    eff_batch = batch_size or run.concurrency or (wl.concurrency if wl else None) or 0
+    eff_prompt = prompt_length or (wl.prompt_length if wl else None) or 0
+    eff_output = output_length or (wl.output_length if wl else None) or 0
+
+    tps_sample = (
+        db.query(MetricSample)
+        .filter(
+            MetricSample.benchmark_id == benchmark_id,
+            MetricSample.metric_name == "output_tokens_per_sec",
+            MetricSample.provenance != ProvenanceTag.UNAVAILABLE.value,
+            MetricSample.value.is_not(None),
+        )
+        .order_by(MetricSample.timestamp.desc())
+        .first()
+    )
+    bw_sample = (
+        db.query(MetricSample)
+        .filter(
+            MetricSample.benchmark_id == benchmark_id,
+            MetricSample.metric_name == "dram_bandwidth_achieved_gbps",
+            MetricSample.provenance == ProvenanceTag.MEASURED.value,
+            MetricSample.value.is_not(None),
+        )
+        .order_by(MetricSample.timestamp.desc())
+        .first()
+    )
+    return evaluate_roofline(
+        hw,
+        ms,
+        phase=phase,
+        batch_size=eff_batch,
+        prompt_length=eff_prompt,
+        output_length=eff_output,
+        precision=precision,
+        achieved_dram_bandwidth_gbps=float(bw_sample.value)
+        if (bw_sample and bw_sample.value is not None)
+        else None,
+        achieved_dram_bandwidth_metric_name=("dram_bandwidth_achieved_gbps" if bw_sample else None),
+        observed_tokens_per_s=float(tps_sample.value)
+        if (tps_sample and tps_sample.value is not None)
+        else None,
     )

@@ -7,6 +7,7 @@ Consumes ONLY persisted normalized records (`BenchmarkRun`, `MetricSample`,
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any, Literal
 
@@ -50,6 +51,7 @@ def _select_samples(
         if s.metric_name == metric_name
         and s.provenance != ProvenanceTag.UNAVAILABLE.value
         and s.value is not None
+        and math.isfinite(s.value)
         and (
             reason_filter is None
             or (isinstance(s.labels_json, dict) and s.labels_json.get("reason") == reason_filter)
@@ -625,6 +627,33 @@ def evaluate_rule_c_memory_bandwidth_decode(
                 f"Memory-bandwidth-bound decode detected on {benchmark_id}: achieved DRAM "
                 f"bandwidth averaged {mean_bw:.2f} GB/s ({bw_ratio * 100:.1f}% of theoretical "
                 f"{peak_bw:.2f} GB/s) while SM utilization averaged {mean_sm:.1f}%."
+            ),
+            supporting_metric_ids=[s.id for s in supporting_objs],
+            thresholds_json=thresholds,
+            limitations_json=limitations,
+            missing_evidence_json=[],
+            alternative_explanations=alternatives,
+            suggested_next_measurement=next_meas,
+            provenance=prov,
+        )
+    elif bw_ratio >= min_bw_utilization_ratio and mean_sm > max_sm_util_pct:
+        conf = "LOW"
+        thresholds["confidence_category"] = conf
+        next_meas = (
+            "Use Nsight Compute / roofline breakdown to separate compute vs. DRAM stalls "
+            "during co-saturated execution."
+        )
+        finding = BottleneckFindingCreate(
+            benchmark_id=benchmark_id,
+            category=RULE_C_CATEGORY,
+            severity=FindingSeverity.INFO,
+            confidence=None,
+            status=FindingStatus.NO_SIGNIFICANT_BOTTLENECK_DETECTED,
+            explanation=(
+                f"Ambiguous co-saturated regime on {benchmark_id}: achieved bandwidth is high "
+                f"({mean_bw:.2f}/{peak_bw:.2f} GB/s, {bw_ratio * 100:.1f}%) AND SM utilization is "
+                f"also high ({mean_sm:.1f}% > {max_sm_util_pct:.1f}%). Not classified as pure "
+                "memory-bandwidth-bound decode."
             ),
             supporting_metric_ids=[s.id for s in supporting_objs],
             thresholds_json=thresholds,
