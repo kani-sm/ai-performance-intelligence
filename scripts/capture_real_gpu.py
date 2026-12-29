@@ -27,31 +27,29 @@ BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from sqlalchemy.orm import Session  # noqa: E402
-
-from app.core.enums import (  # noqa: E402
+from app.core.enums import (
     ArrivalProcess,
     CacheControlPolicy,
     ExecutionMode,
     OverloadPolicy,
     ProvenanceTag,
 )
-from app.core.security import validate_launch_command_no_secrets  # noqa: E402
-from app.data.models import (  # noqa: E402
+from app.core.security import validate_launch_command_no_secrets
+from app.data.models import (
     BenchmarkRun,
     HardwareProfile,
     MetricSample,
     ModelSpec,
     Workload,
 )
-from app.data.schemas import (  # noqa: E402
+from app.data.schemas import (
     BenchmarkRunCreate,
     HardwareProfileCreate,
     MetricSampleCreate,
     ModelSpecCreate,
     WorkloadCreate,
 )
-from app.measurement import (  # noqa: E402
+from app.measurement import (
     BenchmarkRunConfig,
     BenchmarkRunner,
     HardwareDiscoveryCollector,
@@ -63,6 +61,7 @@ from app.measurement import (  # noqa: E402
     discover_model_spec,
     verify_gpu_colocation,
 )
+from sqlalchemy.orm import Session
 
 TRACES_DIR = REPO_ROOT / "data" / "traces"
 SCHEMA_VERSION = "1.0.0"

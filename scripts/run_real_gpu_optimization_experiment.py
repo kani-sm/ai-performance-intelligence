@@ -47,19 +47,17 @@ BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from sqlalchemy.orm import sessionmaker  # noqa: E402
-
-from app.core.config import DEFAULT_DATABASE_URL, resolve_database_url  # noqa: E402
-from app.core.enums import (  # noqa: E402
+from app.core.config import DEFAULT_DATABASE_URL, resolve_database_url
+from app.core.enums import (
     CacheControlPolicy,
     ExecutionMode,
     OptimizationExperimentStatus,
     ProvenanceTag,
     QualityEvaluationStatus,
 )
-from app.core.security import validate_launch_command_no_secrets  # noqa: E402
-from app.data.database import create_db_engine, get_session_factory  # noqa: E402
-from app.data.models import (  # noqa: E402
+from app.core.security import validate_launch_command_no_secrets
+from app.data.database import create_db_engine, get_session_factory
+from app.data.models import (
     BenchmarkRun,
     BottleneckFinding,
     HardwareProfile,
@@ -68,7 +66,7 @@ from app.data.models import (  # noqa: E402
     QualityEvaluation,
     Workload,
 )
-from app.experimentation import (  # noqa: E402
+from app.experimentation import (
     DEFAULT_DATASET_ID,
     QualityGateThresholds,
     compute_flag_diff,
@@ -79,9 +77,9 @@ from app.experimentation import (  # noqa: E402
     load_quality_dataset,
     verify_applied_config,
 )
-from app.experimentation.capability_registry import normalize_option_key  # noqa: E402
-from app.experimentation.export_mode import parse_vllm_command_flags  # noqa: E402
-from app.measurement import (  # noqa: E402
+from app.experimentation.capability_registry import normalize_option_key
+from app.experimentation.export_mode import parse_vllm_command_flags
+from app.measurement import (
     BenchmarkRunConfig,
     BenchmarkRunner,
     HardwareDiscoveryCollector,
@@ -91,7 +89,8 @@ from app.measurement import (  # noqa: E402
     VLLMAdapter,
     verify_gpu_colocation,
 )
-from app.measurement.contracts import WorkloadConfig  # noqa: E402
+from app.measurement.contracts import WorkloadConfig
+from sqlalchemy.orm import sessionmaker
 
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "traces" / "opt_experiments"
 MIN_TRIALS_PER_CONFIG = 3
@@ -497,19 +496,20 @@ class ManagedVLLMProcess:
         for child in children:
             try:
                 child_pid = int(child.pid)
+            except (no_such_exc, access_denied_exc):
+                continue
+
+            try:
                 child_ct_raw = child.create_time()
                 child_ct = float(child_ct_raw) if child_ct_raw is not None else None
             except no_such_exc:
                 continue
             except access_denied_exc:
-                try:
-                    c_pid = int(child.pid)
-                    if c_pid not in self.record["access_denied_pids"]:
-                        self.record["access_denied_pids"].append(c_pid)
-                except Exception:  # noqa: BLE001
-                    pass
+                if child_pid not in self.record["access_denied_pids"]:
+                    self.record["access_denied_pids"].append(child_pid)
                 continue
-            except Exception:  # noqa: BLE001
+            except self._psutil.Error:
+                # Ignore expected process-disappearance and access errors.
                 continue
             self._record_identity(child_pid, child_ct)
 
@@ -1073,7 +1073,7 @@ def _make_vllm_executor(
             cache_control=CacheControlPolicy.UNIQUE_PREFIXES.value,
             temperature=0.0,
         )
-        timing = adapter._execute_single_request(  # noqa: SLF001
+        timing = adapter._execute_single_request(
             wl_cfg, inv.request_index, inv.prompt, inv.is_warmup
         )
         return RequestObservation(
@@ -1759,7 +1759,7 @@ def execute_sequential_experiment(
                 if quality_failed:
                     failure_stage = "quality_evaluation"
                     failure_reason = f"Quality evaluation failed: {quality_failed}"
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- persist all experiment failures
                 failure_reason = (
                     redact_secrets(f"{type(exc).__name__}: {exc}") or "error"
                 )
