@@ -71,5 +71,6 @@ python3 scripts/capture_real_gpu.py validate data/traces/<archive>.json
 
 ## Limitations
 
-- All real-GPU capture tooling and scenario evaluators (`scripts/capture_real_gpu.py`) are implemented and unit-tested on CPU, but **no real NVIDIA GPU traces exist yet**.
-- Update this report with actual measured results, achieved bandwidth availability, failed/inconclusive runs, and real rental cost after executing on rented Linux CUDA hardware.
+- All Run A–F capture tooling and scenario evaluators (`scripts/capture_real_gpu.py`) are implemented and unit-tested on CPU, and **Run A–F themselves have not yet been executed** via `capture_real_gpu.py`.
+- Note: Separately, **7 real Google Colab Tesla T4 runs** (`RUN_B2_REPEAT_KV_PRESSURE_C80` and `RUN_C_BASELINE_R2..R4` / `RUN_C_CANDIDATE_R1, R5, R6` for `Qwen/Qwen2.5-1.5B-Instruct`, externally reported vLLM `0.34.0`) were imported into `backend/ai_perf_intel.db` from `artifacts/colab_experiments/` (`61,472 MEASURED` + `14 UNAVAILABLE` samples). See `docs/INTELLIGENCE_ENGINE_VALIDATION_REPORT.md` and `docs/LIMITATIONS.md` for their exact scope and missing metadata.
+- Update this report with actual measured results, achieved bandwidth availability, failed/inconclusive runs, and real rental cost after executing Run A–F on rented Linux CUDA hardware.

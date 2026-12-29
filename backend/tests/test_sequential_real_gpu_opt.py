@@ -535,7 +535,7 @@ def test_sequential_counterbalanced_ordering_config_mismatch_and_secret_redactio
                 "vllm serve Qwen/Qwen2.5-1.5B-Instruct --dtype float16 --max-model-len 2048"
             ),
             baseline_url="http://127.0.0.1:8000",
-        candidate_url="http://127.0.0.1:8001",
+            candidate_url="http://127.0.0.1:8001",
             model_name="Qwen/Qwen2.5-1.5B-Instruct",
             expected_diff_flag="max-num-seqs",
         )
