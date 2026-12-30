@@ -38,7 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import httpx
 
@@ -94,6 +94,17 @@ from sqlalchemy.orm import sessionmaker
 
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "traces" / "opt_experiments"
 MIN_TRIALS_PER_CONFIG = 3
+
+def make_benchmark_run_id(
+    experiment_id: str,
+    role: str,
+    repetition_index: int,
+) -> str:
+    """Return a deterministic UUID-sized ID for an experiment trial."""
+    key = f"aipi:{experiment_id}:{role.lower()}:{repetition_index}"
+    return str(uuid5(NAMESPACE_URL, key))
+
+
 
 _REDACT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
@@ -1226,7 +1237,7 @@ def _execute_concurrent_live_run(args: argparse.Namespace) -> int:
             v_str = base_version if is_base else cand_version
             group_id = base_group_id if is_base else cand_group_id
             coloc = coloc_base if is_base else coloc_cand
-            run_id = f"{experiment_id}_{role.upper()}_R{rep_idx}"
+            run_id = make_benchmark_run_id(experiment_id, role, rep_idx)
 
             sampler = TelemetrySampler(
                 benchmark_id=run_id,
@@ -1645,7 +1656,7 @@ def execute_sequential_experiment(
                             failure_stage = (
                                 f"block_{block['block_index']}_{role}_r{rep_idx}"
                             )
-                            run_id = f"{experiment_id}_{role.upper()}_R{rep_idx}"
+                            run_id = make_benchmark_run_id(experiment_id, role, rep_idx)
                             sampler = TelemetrySampler(
                                 benchmark_id=run_id,
                                 sampling_interval_s=0.5,

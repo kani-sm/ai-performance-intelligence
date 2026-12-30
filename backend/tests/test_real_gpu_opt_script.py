@@ -186,3 +186,22 @@ def test_plan_mode_runtime_context_separates_historical_from_runtime() -> None:
     )
     assert plan_unver["runtime_validation_status"] == "UNVERIFIED"
     assert plan_unver["export_artifact"]["candidate_launch_command"] is None
+
+
+def test_benchmark_run_id_is_deterministic_unique_and_within_limit() -> None:
+    mod = _load_script_module()
+
+    experiment_id = "REAL_GPU_SEQ_20261230T053458Z_631757"
+
+    baseline_r1 = mod.make_benchmark_run_id(experiment_id, "baseline", 1)
+    baseline_r1_repeat = mod.make_benchmark_run_id(experiment_id, "baseline", 1)
+    baseline_r2 = mod.make_benchmark_run_id(experiment_id, "baseline", 2)
+    candidate_r1 = mod.make_benchmark_run_id(experiment_id, "candidate", 1)
+
+    assert baseline_r1 == baseline_r1_repeat
+    assert baseline_r1 != baseline_r2
+    assert baseline_r1 != candidate_r1
+
+    ids = [baseline_r1, baseline_r2, candidate_r1]
+    assert all(len(run_id) == 36 for run_id in ids)
+    assert len(set(ids)) == len(ids)

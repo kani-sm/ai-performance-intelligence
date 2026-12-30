@@ -234,13 +234,20 @@ class _FakeRunner:
         *,
         tps: float,
         fail_on_run_id_contains: str | None = None,
+        fail_on_repetition_index: int | None = None,
     ) -> None:
         self._session = session
         self._tps = tps
         self._fail_match = fail_on_run_id_contains
+        self._fail_repetition_index = fail_on_repetition_index
 
     def run(self, cfg: Any, *, benchmark_id: str) -> Any:
         if self._fail_match and self._fail_match in benchmark_id:
+            raise RuntimeError("simulated benchmark failure")
+        if (
+            self._fail_repetition_index is not None
+            and cfg.repetition_index == self._fail_repetition_index
+        ):
             raise RuntimeError("simulated benchmark failure")
 
         now = datetime.now(UTC)
@@ -477,7 +484,7 @@ def test_sequential_benchmark_and_quality_failure_and_partial_persistence(tmp_pa
         collector_factory=lambda: _FakeCollector(gpu_pids=[1001]),
         adapter_factory=lambda url: _FakeAdapter(url),
         runner_factory=lambda _a, sess, _s, rid: _FakeRunner(
-            sess, tps=100.0, fail_on_run_id_contains="R2"
+            sess, tps=100.0, fail_on_repetition_index=2
         ),
         quality_probe_fn=lambda **_kw: (_perfect_outputs(), {}),
     )
