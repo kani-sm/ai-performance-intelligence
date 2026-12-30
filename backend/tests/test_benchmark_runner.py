@@ -361,3 +361,46 @@ def test_sqlite_persistence_metadata_and_repetition_grouping(db_session: Session
     )
     assert rep_summary.repetition_count == 3
     assert rep_summary.meets_minimum is True
+
+
+def test_metric_conversion_failure_marks_benchmark_failed(db_session, monkeypatch):
+    from app.measurement import runner as runner_module
+
+    workload_id, model_spec_id, hardware_profile_id = _seed_entities(db_session)
+
+    def executor(_inv):
+        return RequestObservation(
+            succeeded=True,
+            ttft_ms=10.0,
+            tpot_ms=2.0,
+            end_to_end_latency_ms=20.0,
+            input_tokens=8,
+            output_tokens=8,
+        )
+
+    def fail_conversion(*args, **kwargs):
+        raise RuntimeError("simulated metric conversion failure")
+
+    monkeypatch.setattr(
+        runner_module,
+        "statistics_to_metric_samples",
+        fail_conversion,
+    )
+
+    config = BenchmarkRunConfig(
+        workload_id=workload_id,
+        model_spec_id=model_spec_id,
+        hardware_profile_id=hardware_profile_id,
+        prompt_length=8,
+        output_length=8,
+        request_count=1,
+        warmup_request_count=0,
+        provenance=ProvenanceTag.SIMULATED,
+    )
+
+    with pytest.raises(RuntimeError, match="simulated metric conversion failure"):
+        BenchmarkRunner(executor, db_session=db_session).run(config)
+
+    benchmark = db_session.query(BenchmarkRun).one()
+    assert benchmark.status == BenchmarkStatus.FAILED
+    assert benchmark.completed_at is not None

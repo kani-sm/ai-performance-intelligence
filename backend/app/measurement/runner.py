@@ -810,27 +810,43 @@ class BenchmarkRunner:
                 "max_in_flight_requests."
             )
 
-        metric_samples = statistics_to_metric_samples(
-            stats,
-            source=self._source_name,
-            timestamp=completed_at,
-            labels={
-                "execution_mode": config.execution_mode.value,
-                "overload_policy": config.overload_policy.value,
-                "cache_control": config.cache_control.value,
-            },
-        )
-        metric_samples.extend(sampler_samples)
+        try:
+            metric_samples = statistics_to_metric_samples(
+                stats,
+                source=self._source_name,
+                timestamp=completed_at,
+                labels={
+                    "execution_mode": config.execution_mode.value,
+                    "overload_policy": config.overload_policy.value,
+                    "cache_control": config.cache_control.value,
+                },
+            )
+            metric_samples.extend(sampler_samples)
 
-        self._update_run_status(
-            run_id,
-            final_status,
-            completed_at=completed_at,
-            actual_dispatch_rate_rps=actual_dispatch_rate,
-            measured_request_count=len(measured_records),
-        )
-        if self._db is not None and metric_samples:
-            persist_metric_samples(self._db, metric_samples)
+            self._update_run_status(
+                run_id,
+                final_status,
+                completed_at=completed_at,
+                actual_dispatch_rate_rps=actual_dispatch_rate,
+                measured_request_count=len(measured_records),
+            )
+            if self._db is not None and metric_samples:
+                persist_metric_samples(self._db, metric_samples)
+
+        except Exception:
+            if self._db is not None:
+                self._db.rollback()
+                try:
+                    self._update_run_status(
+                        run_id,
+                        BenchmarkStatus.FAILED,
+                        completed_at=datetime.now(UTC),
+                        actual_dispatch_rate_rps=actual_dispatch_rate,
+                        measured_request_count=len(measured_records),
+                    )
+                except Exception:
+                    self._db.rollback()
+            raise
 
         return BenchmarkRunResult(
             benchmark_id=run_id,
