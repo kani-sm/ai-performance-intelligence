@@ -17,8 +17,14 @@
   - Updated `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, and `AGENT_ACTIVITY.md`.
 - **Files Created:** `data/validation_runs_l4_20270102/` (`69` copied files + `SHA256_MANIFEST.json` + `README.md`).
 - **Files Modified:** `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`.
-- **Problems Encountered:** Initial sandboxed `git push origin master` failed (`Could not resolve host: github.com`); `G:\My Drive\AIPI\validation_runs` required outside-sandbox access (`Access is denied` inside sandbox). Both resolved cleanly with `BypassSandbox: true`.
-- **Handover Status:** Committed and pushed to `origin/master`.
+- **Problems Encountered:**
+  - Initial sandboxed `git push origin master` failed (`Could not resolve host: github.com`); `G:\My Drive\AIPI\validation_runs` required outside-sandbox access (`Access is denied` inside sandbox).
+  - First push attempt was rejected (`fetch first`): `origin/master` had 3 commits (`65ac04b`, `1b8824d`, `5ca1b60`). Merged cleanly as `e092641` (resolved additive conflict in `backend/tests/test_real_gpu_opt_script.py` keeping both tests).
+  - Post-merge verification caught a Windows-only bug in remote commit `65ac04b`'s new test `test_managed_process_captures_and_redacts_startup_log_tail` (`shlex.split` stripped backslashes from `sys.executable`, causing `FileNotFoundError`) and Ruff formatting drift in `scripts/run_real_gpu_optimization_experiment.py`. Fixed using `shlex.quote(Path(sys.executable).as_posix())` and `ruff format`.
+- **Tests Performed (Windows Python `3.13.3`):**
+  - Pre-fix: `backend\.venv\Scripts\python.exe -m pytest backend/tests/test_real_gpu_opt_script.py backend/tests/test_benchmark_runner.py backend/tests/test_sequential_real_gpu_opt.py -v` → `1 failed, 24 passed, 1 warning in 12.31s`.
+  - Post-fix: same command → **`25 passed, 1 warning in 8.41s`** (`StarletteDeprecationWarning`); `ruff check` → `All checks passed!`; `ruff format --check` → `5 files already formatted`.
+- **Handover Status:** Fix committed and pushed with `master` to `origin/master`.
 
 ---
 

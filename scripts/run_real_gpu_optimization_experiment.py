@@ -95,6 +95,7 @@ from sqlalchemy.orm import sessionmaker
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "traces" / "opt_experiments"
 MIN_TRIALS_PER_CONFIG = 3
 
+
 def make_benchmark_run_id(
     experiment_id: str,
     role: str,
@@ -103,7 +104,6 @@ def make_benchmark_run_id(
     """Return a deterministic UUID-sized ID for an experiment trial."""
     key = f"aipi:{experiment_id}:{role.lower()}:{repetition_index}"
     return str(uuid5(NAMESPACE_URL, key))
-
 
 
 _REDACT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -453,12 +453,12 @@ class ManagedVLLMProcess:
         if self.log_path is None or not self.log_path.is_file():
             return
         try:
-            lines = self.log_path.read_text(errors='replace').splitlines()
-            excerpt = '\n'.join(lines[-max_lines:])
-            self.record['startup_log_tail'] = redact_secrets(excerpt)
+            lines = self.log_path.read_text(errors="replace").splitlines()
+            excerpt = "\n".join(lines[-max_lines:])
+            self.record["startup_log_tail"] = redact_secrets(excerpt)
         except OSError as exc:
-            self.record['startup_log_tail'] = (
-                f'Unable to read startup log: {type(exc).__name__}'
+            self.record["startup_log_tail"] = (
+                f"Unable to read startup log: {type(exc).__name__}"
             )
 
     @property
@@ -713,7 +713,7 @@ class ManagedVLLMProcess:
         }
         if self.log_path is not None:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
-            self._log_handle = self.log_path.open('w', encoding='utf-8')
+            self._log_handle = self.log_path.open("w", encoding="utf-8")
             popen_kwargs["stdout"] = self._log_handle
             popen_kwargs["stderr"] = subprocess.STDOUT
         if self._is_posix:
@@ -1076,7 +1076,9 @@ def validate_run_mode_safety(args: argparse.Namespace) -> None:
         if not raw_database_url or not raw_database_url.strip():
             raise ValueError("Sequential mode requires an explicit --database-url.")
         if resolve_database_url(raw_database_url) == DEFAULT_DATABASE_URL:
-            raise ValueError("Sequential mode cannot use the application default database; provide an isolated database URL.")
+            raise ValueError(
+                "Sequential mode cannot use the application default database; provide an isolated database URL."
+            )
         base_cfg = parse_vllm_command_flags(args.baseline_launch_command)
         cand_cfg = parse_vllm_command_flags(args.candidate_launch_command)
         expected_flag = getattr(args, "expected_diff_flag", "max-num-seqs")
@@ -1493,9 +1495,13 @@ def execute_sequential_experiment(
         )
 
     if database_url is None or not database_url.strip():
-        raise ValueError("Sequential experiments require an explicit isolated database_url.")
+        raise ValueError(
+            "Sequential experiments require an explicit isolated database_url."
+        )
     if resolve_database_url(database_url) == DEFAULT_DATABASE_URL:
-        raise ValueError("Sequential experiments cannot use the application default database.")
+        raise ValueError(
+            "Sequential experiments cannot use the application default database."
+        )
 
     blocks = build_sequential_block_schedule(
         repetitions, seed=seed, strategy=block_strategy
@@ -1517,7 +1523,7 @@ def execute_sequential_experiment(
         lambda role, cmd: ManagedVLLMProcess(
             role=role,
             command=cmd,
-            endpoint_url=baseline_url if role == 'baseline' else candidate_url,
+            endpoint_url=baseline_url if role == "baseline" else candidate_url,
             startup_timeout_s=startup_timeout_s,
             shutdown_timeout_s=shutdown_timeout_s,
             log_path=out_dir / f"{role}_vllm.log",
@@ -1946,6 +1952,7 @@ def execute_sequential_experiment(
     finally:
         if engine is not None:
             engine.dispose()
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)

@@ -7,6 +7,7 @@ concurrent-regression scenario without requiring a physical GPU or live vLLM ser
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1009,7 +1010,7 @@ def test_managed_process_captures_and_redacts_startup_log_tail(
     log_path = tmp_path / "candidate_vllm.log"
 
     command = (
-        f'{sys.executable} -c "'
+        f'{shlex.quote(Path(sys.executable).as_posix())} -c "'
         "import sys; "
         "print('vLLM startup diagnostic on stdout'); "
         "print('API_' + 'KEY=' + 'sk-' + 'abcdefghijklmnopqrstuvwxyz123456', file=sys.stderr); "
