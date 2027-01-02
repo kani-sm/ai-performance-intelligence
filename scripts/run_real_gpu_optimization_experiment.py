@@ -38,7 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import httpx
 
@@ -94,6 +94,17 @@ from sqlalchemy.orm import sessionmaker
 
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "traces" / "opt_experiments"
 MIN_TRIALS_PER_CONFIG = 3
+
+def make_benchmark_run_id(
+    experiment_id: str,
+    role: str,
+    repetition_index: int,
+) -> str:
+    """Return a deterministic UUID-sized ID for an experiment trial."""
+    key = f"aipi:{experiment_id}:{role.lower()}:{repetition_index}"
+    return str(uuid5(NAMESPACE_URL, key))
+
+
 
 _REDACT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
@@ -370,6 +381,7 @@ class ManagedVLLMProcess:
         startup_timeout_s: float = 300.0,
         poll_interval_s: float = 2.0,
         shutdown_timeout_s: float = 30.0,
+        log_path: str | Path | None = None,
         popen_fn: Any = subprocess.Popen,
         health_check_fn: Any = _check_server_responding,
         sleep_fn: Any = time.sleep,
@@ -386,6 +398,8 @@ class ManagedVLLMProcess:
         self.startup_timeout_s = startup_timeout_s
         self.poll_interval_s = poll_interval_s
         self.shutdown_timeout_s = shutdown_timeout_s
+        self.log_path = Path(log_path) if log_path is not None else None
+        self._log_handle: Any = None
         self._popen_fn = popen_fn
         self._health_check_fn = health_check_fn
         self._sleep_fn = sleep_fn
@@ -424,7 +438,28 @@ class ManagedVLLMProcess:
             "shutdown_verified": False,
             "status": "NOT_STARTED",
             "error": None,
+            "log_path": str(self.log_path) if self.log_path else None,
+            "startup_log_tail": None,
         }
+
+    def _close_log_handle(self) -> None:
+        if self._log_handle is not None:
+            try:
+                self._log_handle.close()
+            finally:
+                self._log_handle = None
+
+    def _capture_startup_log_tail(self, max_lines: int = 120) -> None:
+        if self.log_path is None or not self.log_path.is_file():
+            return
+        try:
+            lines = self.log_path.read_text(errors='replace').splitlines()
+            excerpt = '\n'.join(lines[-max_lines:])
+            self.record['startup_log_tail'] = redact_secrets(excerpt)
+        except OSError as exc:
+            self.record['startup_log_tail'] = (
+                f'Unable to read startup log: {type(exc).__name__}'
+            )
 
     @property
     def pid(self) -> int | None:
@@ -676,11 +711,17 @@ class ManagedVLLMProcess:
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
         }
+        if self.log_path is not None:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            self._log_handle = self.log_path.open('w', encoding='utf-8')
+            popen_kwargs["stdout"] = self._log_handle
+            popen_kwargs["stderr"] = subprocess.STDOUT
         if self._is_posix:
             popen_kwargs["start_new_session"] = True
         try:
             self._proc = self._popen_fn(argv, **popen_kwargs)
         except Exception as exc:
+            self._close_log_handle()
             self.record["status"] = "STARTUP_FAILED"
             self.record["error"] = redact_secrets(f"{type(exc).__name__}: {exc}")
             raise ServerLifecycleError(
@@ -710,6 +751,7 @@ class ManagedVLLMProcess:
                 self.record["status"] = "EXITED_UNEXPECTEDLY"
                 self.record["shutdown_verified"] = True
                 self.record["terminated_at"] = datetime.now(UTC).isoformat()
+                self._capture_startup_log_tail()
                 self.record["error"] = (
                     f"{self.role} vLLM server (PID {self.pid}) exited unexpectedly with code {rc} "
                     "during startup."
@@ -737,6 +779,7 @@ class ManagedVLLMProcess:
     def stop(self) -> dict[str, Any]:
         """Terminate the entire managed process tree and verify every identity exited."""
         if self._proc is None:
+            self._close_log_handle()
             return dict(self.record)
 
         # Capture descendants BEFORE terminating root so exiting root cannot orphan them.
@@ -757,6 +800,7 @@ class ManagedVLLMProcess:
             self.record["shutdown_verified"] = True
             if self.record["status"] == "HEALTHY":
                 self.record["status"] = "STOPPED"
+            self._close_log_handle()
             return dict(self.record)
 
         # Step 1: graceful termination (dedicated PGID on POSIX, otherwise descendants then root).
@@ -833,6 +877,7 @@ class ManagedVLLMProcess:
         self.record["shutdown_verified"] = True
         if self.record["status"] in {"STARTING", "HEALTHY"}:
             self.record["status"] = "STOPPED"
+        self._close_log_handle()
         return dict(self.record)
 
 
@@ -1192,7 +1237,7 @@ def _execute_concurrent_live_run(args: argparse.Namespace) -> int:
             v_str = base_version if is_base else cand_version
             group_id = base_group_id if is_base else cand_group_id
             coloc = coloc_base if is_base else coloc_cand
-            run_id = f"{experiment_id}_{role.upper()}_R{rep_idx}"
+            run_id = make_benchmark_run_id(experiment_id, role, rep_idx)
 
             sampler = TelemetrySampler(
                 benchmark_id=run_id,
@@ -1475,6 +1520,7 @@ def execute_sequential_experiment(
             endpoint_url=baseline_url if role == 'baseline' else candidate_url,
             startup_timeout_s=startup_timeout_s,
             shutdown_timeout_s=shutdown_timeout_s,
+            log_path=out_dir / f"{role}_vllm.log",
         )
     )
     make_adapter = adapter_factory or (lambda url: VLLMAdapter(url))
@@ -1610,7 +1656,7 @@ def execute_sequential_experiment(
                             failure_stage = (
                                 f"block_{block['block_index']}_{role}_r{rep_idx}"
                             )
-                            run_id = f"{experiment_id}_{role.upper()}_R{rep_idx}"
+                            run_id = make_benchmark_run_id(experiment_id, role, rep_idx)
                             sampler = TelemetrySampler(
                                 benchmark_id=run_id,
                                 sampling_interval_s=0.5,

@@ -234,13 +234,20 @@ class _FakeRunner:
         *,
         tps: float,
         fail_on_run_id_contains: str | None = None,
+        fail_on_repetition_index: int | None = None,
     ) -> None:
         self._session = session
         self._tps = tps
         self._fail_match = fail_on_run_id_contains
+        self._fail_repetition_index = fail_on_repetition_index
 
     def run(self, cfg: Any, *, benchmark_id: str) -> Any:
         if self._fail_match and self._fail_match in benchmark_id:
+            raise RuntimeError("simulated benchmark failure")
+        if (
+            self._fail_repetition_index is not None
+            and cfg.repetition_index == self._fail_repetition_index
+        ):
             raise RuntimeError("simulated benchmark failure")
 
         now = datetime.now(UTC)
@@ -477,7 +484,7 @@ def test_sequential_benchmark_and_quality_failure_and_partial_persistence(tmp_pa
         collector_factory=lambda: _FakeCollector(gpu_pids=[1001]),
         adapter_factory=lambda url: _FakeAdapter(url),
         runner_factory=lambda _a, sess, _s, rid: _FakeRunner(
-            sess, tps=100.0, fail_on_run_id_contains="R2"
+            sess, tps=100.0, fail_on_repetition_index=2
         ),
         quality_probe_fn=lambda **_kw: (_perfect_outputs(), {}),
     )
@@ -993,3 +1000,48 @@ def test_surviving_descendant_fails_verification_and_races_handled_safely() -> N
         mgr_d.stop()
     assert mgr_d.record["shutdown_verified"] is False
     assert 334 in mgr_d.record["access_denied_pids"]
+
+
+def test_managed_process_captures_and_redacts_startup_log_tail(
+    tmp_path: Path,
+) -> None:
+    mod = _load_mod()
+    log_path = tmp_path / "candidate_vllm.log"
+
+    command = (
+        f'{sys.executable} -c "'
+        "import sys; "
+        "print('vLLM startup diagnostic on stdout'); "
+        "print('API_' + 'KEY=' + 'sk-' + 'abcdefghijklmnopqrstuvwxyz123456', file=sys.stderr); "
+        "print('startup failed', file=sys.stderr); "
+        "sys.exit(1)"
+        '"'
+    )
+
+    proc = mod.ManagedVLLMProcess(
+        role="candidate",
+        command=command,
+        endpoint_url="http://127.0.0.1:8001",
+        startup_timeout_s=10.0,
+        poll_interval_s=0.02,
+        log_path=log_path,
+        health_check_fn=lambda _url: False,
+    )
+
+    with pytest.raises(mod.ServerLifecycleError, match="exited unexpectedly"):
+        proc.start_and_wait_healthy()
+
+    assert log_path.is_file()
+    raw_log = log_path.read_text(encoding="utf-8")
+    assert "vLLM startup diagnostic on stdout" in raw_log
+    assert "startup failed" in raw_log
+
+    tail = proc.record["startup_log_tail"]
+    assert tail is not None
+    assert "vLLM startup diagnostic on stdout" in tail
+    assert "startup failed" in tail
+    assert "API_KEY=[REDACTED]" in tail
+    assert "sk-abcdefghijklmnopqrstuvwxyz123456" not in tail
+    assert proc.record["log_path"] == str(log_path)
+
+    proc.stop()
