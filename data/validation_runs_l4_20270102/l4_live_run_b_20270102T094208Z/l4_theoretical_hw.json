@@ -1,0 +1,13 @@
+{
+  "gpu_architecture": "Ada Lovelace",
+  "memory_type": "GDDR6",
+  "peak_memory_bandwidth_gbps": 300.0,
+  "peak_compute_tflops": 121.0,
+  "precision_support": [
+    "float16",
+    "bfloat16",
+    "fp8",
+    "int8"
+  ],
+  "provenance": "THEORETICAL"
+}

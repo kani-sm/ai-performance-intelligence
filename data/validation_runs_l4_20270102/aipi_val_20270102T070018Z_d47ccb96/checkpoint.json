@@ -1,0 +1,49 @@
+{
+  "artifact_hashes": {
+    "backend_tests/pytest_output.log": "6b6b9c31076427be016fb79ca0eef6d617e3d31c631433592e79de6143c257ca",
+    "backend_tests/pytest_summary.json": "e62c468936478f67a43f5503639ca2e3f44ffe0eff159d937a0f66340a25b021",
+    "backend_tests/ruff_check.log": "c8a0e71a0130f08939f4cf943a0e76b6772781743a53064b253b32dd2c26580e",
+    "backend_tests/ruff_format_check.log": "15215bcf29c85b7f0882e006be6f4058257a7f45f2637dbd864bff108786fbbd",
+    "backend_tests/target_integrity.json": "7c6d167f4c244d96d525208ceac696f95d8509892309014439ee2c57fadf89f2",
+    "database/db_readiness.json": "7409f70fb33803111a056a45df42e043e17947ac20fcc6fb4da0ee3de0b1e403",
+    "environment/environment_validation.json": "e23ef4e90120a681a910fe8a0baa7abfe9a3412ed3713e83c91c0aa511bedd40",
+    "environment/host_snapshot.json": "588b9aa439df98a28e640b4bb3bcba6c3511f406b16029bd1e9d0aeebb583f0f",
+    "gpu/gpu_validation.json": "1cb8c511ee952fa2461d54a0cab3f5e30bb4338789fc16cd55688b7760bfefaf",
+    "inference/inference_validation.json": "d71b64d49cb02a5558dee3badc2d179c9824bdf168acf2a57994426f9ad486a8",
+    "performance/performance_validation.json": "91afe9f5278b886679135cedc25a0d9d2bb6d4ec559c211f7f79cf9d06e800c3"
+  },
+  "checkpoint_sha256": "c00e8d5fed2dae2c23c7fd10eeb84046bdcfd5f7413d7bf093f3c8ca930b3788",
+  "completed_stages": [
+    "bootstrap",
+    "environment",
+    "database_readiness",
+    "backend_tests",
+    "gpu",
+    "inference",
+    "performance"
+  ],
+  "created_at": "2027-01-02T07:02:56.728391Z",
+  "current_stage": "performance",
+  "profile_name": "colab_cpu_py312",
+  "run_id": "aipi_val_20270102T070018Z_d47ccb96",
+  "runtime_identity": {
+    "agent_source_version": "0.1.0",
+    "collector_host_id": null,
+    "gpu_model": null,
+    "gpu_uuid": null,
+    "python_version": "3.12.3",
+    "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup"
+  },
+  "schema_version": "1.0.0",
+  "stage_statuses": {
+    "backend_tests": "FAILED",
+    "bootstrap": "PASSED",
+    "database_readiness": "PASSED",
+    "environment": "PASSED",
+    "gpu": "SKIPPED_NO_GPU",
+    "inference": "UNAVAILABLE",
+    "performance": "PASSED"
+  },
+  "updated_at": "2027-01-02T07:02:56.728391Z"
+}

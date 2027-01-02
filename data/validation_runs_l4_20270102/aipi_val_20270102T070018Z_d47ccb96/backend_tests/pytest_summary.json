@@ -1,0 +1,14 @@
+{
+  "duration_s": 80.8255,
+  "junit": {
+    "available": true,
+    "errors": 0,
+    "failed_cases": [],
+    "failures": 0,
+    "passed": 130,
+    "skipped": 2,
+    "tests": 132
+  },
+  "returncode": 0,
+  "timed_out": false
+}

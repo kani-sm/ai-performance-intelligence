@@ -1,0 +1,187 @@
+{
+  "outputs": {
+    "qa_01": "HTTPS uses port 443 by default for encrypted web traffic.",
+    "qa_02": "The identity matrix of size 2x2 is:\n\n[[1, 0], [0, 1]]",
+    "qa_03": "404",
+    "em_01": "The integer result of 17 * 6 is 102.",
+    "em_02": "The reversed word of 'tensor' is 'nohters'.",
+    "em_03": "32",
+    "json_01": "```json\n{\n  \"service\": \"vllm\",\n  \"port\": 8000\n}\n```",
+    "json_02": "```json\n{\n  \"status\": \"ok\",\n  \"retries\": 3\n}\n```",
+    "json_03": "```json\n{\n  \"enabled\": true,\n  \"items\": [\"a\", \"b\"]\n}\n```",
+    "cls_01": "POSITIVE",
+    "cls_02": "NEGATIVE",
+    "cls_03": "NEUTRAL",
+    "fact_01": "Si",
+    "fact_02": "Watt",
+    "fact_03": "NVIDIA"
+  },
+  "errors": {},
+  "scored": {
+    "sample_count": 15,
+    "metrics": {
+      "sample_count": 15,
+      "exact_match": 0.555556,
+      "token_f1": 0.659708,
+      "task_accuracy": 0.733333,
+      "task_accuracy_ci95": [
+        0.50169,
+        0.964976
+      ],
+      "json_validity": 1.0,
+      "completion_rate": 1.0,
+      "invalid_output_rate": 0.0,
+      "dataset_limitations": [
+        "This 15-item deterministic probe dataset does NOT measure general LLM capability, reasoning depth, safety, or domain expertise.",
+        "Passing this dataset indicates only that no gross regression was detected on these specific probes.",
+        "Replace or expand with workload-representative evaluation suites for production acceptance decisions."
+      ]
+    },
+    "item_results": [
+      {
+        "item_id": "qa_01",
+        "task_type": "qa_reference",
+        "completed": true,
+        "valid": true,
+        "exact_match": 0.0,
+        "token_f1": 0.181818,
+        "score": 0.0,
+        "error": null
+      },
+      {
+        "item_id": "qa_02",
+        "task_type": "qa_reference",
+        "completed": true,
+        "valid": true,
+        "exact_match": 0.0,
+        "token_f1": 0.533333,
+        "score": 0.0,
+        "error": null
+      },
+      {
+        "item_id": "qa_03",
+        "task_type": "qa_reference",
+        "completed": true,
+        "valid": true,
+        "exact_match": 1.0,
+        "token_f1": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "em_01",
+        "task_type": "exact_match",
+        "completed": true,
+        "valid": true,
+        "exact_match": 0.0,
+        "token_f1": 0.222222,
+        "score": 0.0,
+        "error": null
+      },
+      {
+        "item_id": "em_02",
+        "task_type": "exact_match",
+        "completed": true,
+        "valid": true,
+        "exact_match": 0.0,
+        "token_f1": 0.0,
+        "score": 0.0,
+        "error": null
+      },
+      {
+        "item_id": "em_03",
+        "task_type": "exact_match",
+        "completed": true,
+        "valid": true,
+        "exact_match": 1.0,
+        "token_f1": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "json_01",
+        "task_type": "structured_json",
+        "completed": true,
+        "valid": true,
+        "json_valid": true,
+        "exact_match": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "json_02",
+        "task_type": "structured_json",
+        "completed": true,
+        "valid": true,
+        "json_valid": true,
+        "exact_match": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "json_03",
+        "task_type": "structured_json",
+        "completed": true,
+        "valid": true,
+        "json_valid": true,
+        "exact_match": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "cls_01",
+        "task_type": "classification",
+        "completed": true,
+        "valid": true,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "cls_02",
+        "task_type": "classification",
+        "completed": true,
+        "valid": true,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "cls_03",
+        "task_type": "classification",
+        "completed": true,
+        "valid": true,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "fact_01",
+        "task_type": "short_factual",
+        "completed": true,
+        "valid": true,
+        "exact_match": 1.0,
+        "token_f1": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "fact_02",
+        "task_type": "short_factual",
+        "completed": true,
+        "valid": true,
+        "exact_match": 1.0,
+        "token_f1": 1.0,
+        "score": 1.0,
+        "error": null
+      },
+      {
+        "item_id": "fact_03",
+        "task_type": "short_factual",
+        "completed": true,
+        "valid": true,
+        "exact_match": 1.0,
+        "token_f1": 1.0,
+        "score": 1.0,
+        "error": null
+      }
+    ]
+  }
+}

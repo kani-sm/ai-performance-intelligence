@@ -1,0 +1,58 @@
+{
+  "captured_at": "2027-01-02T06:31:25.386360+00:00",
+  "cost_context": {
+    "gpu_instance_type": null,
+    "hourly_price_usd": null,
+    "provenance": "UNAVAILABLE",
+    "provider": null
+  },
+  "cuda": {
+    "nvcc_available": false,
+    "nvcc_version": null,
+    "nvidia_smi_available": false,
+    "nvidia_smi_summary": null,
+    "provenance": "UNAVAILABLE",
+    "torch_cuda_version": null
+  },
+  "gpu_nvml": {
+    "available": false,
+    "provenance": "UNAVAILABLE",
+    "reason": "pynvml_not_installed"
+  },
+  "host": {
+    "cpu_count_logical": 2,
+    "cpu_model": "x86_64",
+    "hostname": "98049c9f3f26",
+    "machine": "x86_64",
+    "os": "Linux",
+    "os_release": "6.6.159+",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+  },
+  "memory_ram": {
+    "available_bytes": null,
+    "provenance": "UNAVAILABLE",
+    "total_bytes": null,
+    "total_gb": null
+  },
+  "profilers": {
+    "dcgm_available": false,
+    "dcgm_version": null,
+    "nsight_compute_available": false,
+    "nsight_compute_version": null,
+    "nsight_systems_available": false,
+    "nsight_systems_version": null
+  },
+  "software": {
+    "psutil_version": null,
+    "pynvml_version": null,
+    "python_version": "3.12.3",
+    "pytorch_version": null,
+    "vllm_version": null
+  },
+  "storage": {
+    "free_gb": 213.594,
+    "path": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+    "provenance": "MEASURED",
+    "total_gb": 225.833
+  }
+}

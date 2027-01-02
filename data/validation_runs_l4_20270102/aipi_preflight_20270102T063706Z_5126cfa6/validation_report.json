@@ -1,0 +1,192 @@
+{
+  "agent_source_root": "/content/aipi_validation_agent",
+  "completed_at": "2027-01-02T06:37:28.296781Z",
+  "evidence": [
+    {
+      "captured_at": "2027-01-02T06:37:06.783068Z",
+      "evidence_id": "preflight-dependency-inspection",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "preflight/dependency_inspection.json",
+      "secret_scan_passed": true,
+      "sha256": "ff989879e1ffaac9ffb6e7866a96fd8902d3d8a463ca4e8a026b170d7ec2fe2b",
+      "size_bytes": 1054,
+      "stage_id": "bootstrap"
+    },
+    {
+      "captured_at": "2027-01-02T06:37:20.371314Z",
+      "evidence_id": "env-host-snapshot",
+      "kind": "env_snapshot",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/host_snapshot.json",
+      "secret_scan_passed": true,
+      "sha256": "8d26d803db5dcca359a52e523aed2a6d862d14005d9a9916290d69f1a5421566",
+      "size_bytes": 1474,
+      "stage_id": "environment"
+    },
+    {
+      "captured_at": "2027-01-02T06:37:20.377309Z",
+      "evidence_id": "env-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/environment_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "e23ef4e90120a681a910fe8a0baa7abfe9a3412ed3713e83c91c0aa511bedd40",
+      "size_bytes": 1212,
+      "stage_id": "environment"
+    }
+  ],
+  "evidence_output_dir": "/tmp/aipi_validation/aipi_preflight_20270102T063706Z_5126cfa6",
+  "execution_mode": "read_only",
+  "hardware_verdict": "CPU_ONLY_VERIFIED_NO_GPU",
+  "honesty_statement": "First-run preflight only; backend tests, inference checks, and GPU benchmarks were NOT executed. Explicit user approval is required before full static validation.",
+  "overall_status": "PASSED",
+  "profile_name": "colab_cpu_py312",
+  "python_version": "3.12.3",
+  "recommendations": [],
+  "run_id": "aipi_preflight_20270102T063706Z_5126cfa6",
+  "schema_version": "1.0.0",
+  "stages": [
+    {
+      "completed_at": "2027-01-02T06:37:28.296789Z",
+      "details": {
+        "compatible_as_is": true,
+        "gpu_requirements": [
+          "vllm==0.7.3",
+          "nvidia-ml-py==12.560.30",
+          "psutil==6.1.1",
+          "httpx==0.28.1",
+          "pydantic==2.10.6"
+        ],
+        "install_executed": false,
+        "installed_versions": {
+          "alembic": "1.20.1",
+          "fastapi": "0.170.9",
+          "httpx": "0.29.0",
+          "nvidia-ml-py": null,
+          "psutil": null,
+          "pydantic": "2.14.4",
+          "pydantic-settings": "2.17.0",
+          "pytest": "8.4.2",
+          "ruff": "0.17.8",
+          "sqlalchemy": "2.1.10",
+          "uvicorn": "0.58.0",
+          "vllm": null
+        },
+        "missing_core_packages": [],
+        "missing_gpu_packages": [
+          "vllm==0.7.3",
+          "nvidia-ml-py==12.560.30",
+          "psutil==6.1.1"
+        ],
+        "proposed_install_commands": [],
+        "pyproject_dependencies": [
+          "fastapi>=0.115.0,<1.0.0",
+          "uvicorn[standard]>=0.32.0,<1.0.0",
+          "pydantic>=2.9.0,<3.0.0",
+          "pydantic-settings>=2.6.0,<3.0.0",
+          "sqlalchemy>=2.0.35,<3.0.0",
+          "alembic>=1.14.0,<2.0.0",
+          "httpx>=0.27.0,<1.0.0",
+          "pytest>=8.3.0,<9.0.0",
+          "ruff>=0.8.0,<1.0.0"
+        ],
+        "requires_user_approval": false
+      },
+      "duration_s": 0.01,
+      "errors": [],
+      "evidence_ids": [
+        "preflight-dependency-inspection"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "bootstrap",
+      "started_at": "2027-01-02T06:37:06.738358Z",
+      "status": "PASSED",
+      "summary": "First-run preflight dependency inspection complete (no installs performed).",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T06:37:20.377469Z",
+      "details": {
+        "core_packages": {
+          "alembic": "1.20.1",
+          "fastapi": "0.170.9",
+          "httpx": "0.29.0",
+          "pydantic": "2.14.4",
+          "pydantic-settings": "2.17.0",
+          "pytest": "8.4.2",
+          "ruff": "0.17.8",
+          "sqlalchemy": "2.1.10",
+          "uvicorn": "0.58.0"
+        },
+        "database_readiness": {
+          "current_revision": "0005_experimentation_and_quality",
+          "database_present": true,
+          "expected_heads": [
+            "0005_experimentation_and_quality"
+          ],
+          "expected_table_count": 11,
+          "issues": [],
+          "missing_tables": [],
+          "present_table_count": 11,
+          "provenance": "MEASURED",
+          "schema_at_head": true,
+          "status": "READY"
+        },
+        "drive_mount_required": true,
+        "drive_mounted": true,
+        "gpu_packages": {
+          "nvidia-ml-py": null,
+          "psutil": null,
+          "torch": null,
+          "vllm": null
+        },
+        "missing_markers": [],
+        "python_compatible": true,
+        "python_version": "3.12.3",
+        "required_python_major_minor": [
+          3,
+          12
+        ],
+        "target_file_count": 235,
+        "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+        "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+        "target_valid": true
+      },
+      "duration_s": 5.8256,
+      "errors": [],
+      "evidence_ids": [
+        "env-host-snapshot",
+        "env-validation-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "environment",
+      "started_at": "2027-01-02T06:37:14.551842Z",
+      "status": "PASSED",
+      "summary": "Environment verified: Python 3.12.3, target markers present, 9 core packages available.",
+      "warnings": [
+        "Optional GPU packages not installed in CPU profile: ['nvidia-ml-py', 'psutil', 'torch', 'vllm']"
+      ]
+    }
+  ],
+  "started_at": "2027-01-02T06:37:06.738358Z",
+  "target_integrity": {
+    "added_files": [],
+    "digest_algorithm": "sha256",
+    "files_checked": 235,
+    "modified_files": [],
+    "post_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "pre_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "removed_files": [],
+    "skipped_symlinks": [],
+    "target_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+    "unchanged": true
+  },
+  "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup"
+}

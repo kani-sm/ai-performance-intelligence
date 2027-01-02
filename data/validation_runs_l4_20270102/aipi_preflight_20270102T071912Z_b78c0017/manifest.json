@@ -1,0 +1,48 @@
+{
+  "created_at": "2027-01-02T07:22:10.778688Z",
+  "evidence_count": 3,
+  "manifest_sha256": "9ede6ff0552745544976bcdcbd9593a3b04305f7a3df499cb1cd7f60257b859e",
+  "records": [
+    {
+      "captured_at": "2027-01-02T07:19:13.337991Z",
+      "evidence_id": "preflight-dependency-inspection",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "preflight/dependency_inspection.json",
+      "secret_scan_passed": true,
+      "sha256": "84b09634060e453e5e8d492f7aa1128fbeadeb056223d9a90eb87a5077aa1851",
+      "size_bytes": 994,
+      "stage_id": "bootstrap"
+    },
+    {
+      "captured_at": "2027-01-02T07:22:07.488123Z",
+      "evidence_id": "env-host-snapshot",
+      "kind": "env_snapshot",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/host_snapshot.json",
+      "secret_scan_passed": true,
+      "sha256": "a7f8a822d9828a1411d65f13107f0b625a455e8548fd976d076ff989084b60ef",
+      "size_bytes": 2291,
+      "stage_id": "environment"
+    },
+    {
+      "captured_at": "2027-01-02T07:22:07.493187Z",
+      "evidence_id": "env-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/environment_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "37243c0bb72a6e37261e65e799517df773e5f843e1bca820f24b00bda497a84d",
+      "size_bytes": 1228,
+      "stage_id": "environment"
+    }
+  ],
+  "run_id": "aipi_preflight_20270102T071912Z_b78c0017",
+  "schema_version": "1.0.0"
+}

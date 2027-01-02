@@ -1,0 +1,33 @@
+{
+  "checks": [
+    {
+      "check_id": "inference.endpoint_validation",
+      "details": {
+        "embedded_credentials_redacted": false,
+        "endpoint_url": "http://127.0.0.1:8000"
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Validated read-only endpoint http://127.0.0.1:8000.",
+      "timestamp": "2027-01-02T07:26:52.316931+00:00"
+    },
+    {
+      "check_id": "inference.health",
+      "details": {
+        "errors": [
+          "service_unreachable"
+        ]
+      },
+      "duration_s": 0.1225,
+      "provenance": "UNAVAILABLE",
+      "status": "UNAVAILABLE",
+      "summary": "No running inference service reachable at http://127.0.0.1:8000.",
+      "timestamp": "2027-01-02T07:26:52.439471+00:00"
+    }
+  ],
+  "endpoint_url": "http://127.0.0.1:8000",
+  "provenance": "UNAVAILABLE",
+  "reason": "service_not_running_or_unreachable",
+  "service_running": false
+}

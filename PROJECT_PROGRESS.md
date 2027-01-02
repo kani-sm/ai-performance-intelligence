@@ -83,7 +83,7 @@ All previously uncommitted code, test, and L4 validation documentation changes w
 
 ### 2027-01-02 — Google Colab NVIDIA L4 Live Validation Campaigns (Documented Externally)
 
-Summarized from untracked [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](file:///c:/ai-performance-intelligence/docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md). Raw artifacts reside on Google Drive (`/content/drive/MyDrive/AIPI/validation_runs/`), **not** inside this local checkout.
+Summarized from [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](file:///c:/ai-performance-intelligence/docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md). Compact reports, NCU CSVs, parsed NCU JSONs, Run E evaluation JSON, and paired Run F quality JSONs (`69` files, `239,183` bytes) are archived in `data/validation_runs_l4_20270102/`; the `23` large raw JSON/DB/log files (`195,539,392` bytes) remain on Google Drive (`/content/drive/MyDrive/AIPI/validation_runs/`) and are SHA-256-indexed in `data/validation_runs_l4_20270102/SHA256_MANIFEST.json` (`0` secret scan hits).
 
 | Campaign / Run | Drive Folder | Key Reported Result |
 | --- | --- | --- |

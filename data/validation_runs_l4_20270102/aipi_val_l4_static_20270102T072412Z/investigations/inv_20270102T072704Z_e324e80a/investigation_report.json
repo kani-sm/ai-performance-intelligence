@@ -1,0 +1,43 @@
+{
+  "created_at": "2027-01-02T07:27:04.089827Z",
+  "environment_identity": {
+    "python_version": "3.12.3"
+  },
+  "evidence_checksums": {
+    "backend_tests/pytest_output.log": "f7dde05ca4f27e1128d1a9de411805a98a90064020e033c5cf5bf8f1ed19ea5c",
+    "backend_tests/pytest_summary.json": "3ba0df5b98555656910366317f036d4238bc11ebe9da6e154790c92e52a0be5f",
+    "backend_tests/ruff_check.log": "c8a0e71a0130f08939f4cf943a0e76b6772781743a53064b253b32dd2c26580e",
+    "backend_tests/ruff_format_check.log": "15215bcf29c85b7f0882e006be6f4058257a7f45f2637dbd864bff108786fbbd",
+    "backend_tests/target_integrity.json": "7c6d167f4c244d96d525208ceac696f95d8509892309014439ee2c57fadf89f2"
+  },
+  "evidence_verified": true,
+  "findings": [
+    {
+      "category": "backend_test_failure",
+      "evidence_ids": [
+        "backend-ruff-check",
+        "backend-ruff-format-check",
+        "backend-pytest-log",
+        "backend-pytest-summary",
+        "backend-target-integrity"
+      ],
+      "finding_id": "inv_20270102T072704Z_e324e80a-f-1",
+      "observed_facts": [
+        "ruff check failed with exit code 1."
+      ],
+      "reasoning": "Observed direct error/diagnostic signal matching backend_test_failure.",
+      "recommended_next_action": "Inspect backend_tests/ruff_check.log for lint violations; do not auto-fix authoritative target files.",
+      "requires_user_intervention": true,
+      "severity": "WARNING",
+      "status": "CONFIRMED"
+    }
+  ],
+  "investigation_run_id": "inv_20270102T072704Z_e324e80a",
+  "original_run_id": "aipi_val_l4_static_20270102T072412Z",
+  "original_stage_status": "FAILED",
+  "probes_executed": 0,
+  "project_snapshot_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+  "repair_actions_executed": false,
+  "stage_id": "backend_tests",
+  "warnings": []
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "benchmark_id": "l4_run_c_smoke_20270102T094042Z",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": null,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:40:49.382357+00:00",
+    "source": "nsight_compute",
+    "provenance": "UNAVAILABLE",
+    "raw_metric_name": null,
+    "labels_json": {
+      "reason": "missing_required_ncu_csv_columns",
+      "missing_columns": [
+        "ID",
+        "Kernel Name",
+        "Metric Name",
+        "Metric Unit",
+        "Metric Value"
+      ]
+    }
+  }
+]

@@ -1,0 +1,210 @@
+{
+  "checks": [
+    {
+      "check_id": "gpu.hardware_detection",
+      "details": {
+        "missing_properties": [],
+        "primary_device": {
+          "compute_capability": "8.9",
+          "compute_capability_tuple": [
+            8,
+            9
+          ],
+          "driver_version": "580.82.07",
+          "gpu_architecture": "Ada Lovelace",
+          "gpu_architecture_provenance": "THEORETICAL",
+          "gpu_model": "NVIDIA L4",
+          "gpu_sm_utilization_pct": 0.0,
+          "gpu_uuid": "GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f",
+          "index": 0,
+          "nvml_memory_controller_utilization_pct": 0.0,
+          "vram_capacity_utilization_pct": 83.42,
+          "vram_total_gb": 22.494,
+          "vram_total_mib": 23034.0,
+          "vram_used_gb": 18.764,
+          "vram_used_mib": 19214.0
+        }
+      },
+      "duration_s": 0.0232,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Detected NVIDIA L4 (UUID=GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f).",
+      "timestamp": "2027-01-02T09:38:05.777432+00:00"
+    },
+    {
+      "check_id": "gpu.nvml_telemetry",
+      "details": {
+        "device_count": 1,
+        "nvml_available": true
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "NVML telemetry available (driver=580.82.07).",
+      "timestamp": "2027-01-02T09:38:05.777442+00:00"
+    },
+    {
+      "check_id": "gpu.pytorch_cuda",
+      "details": {
+        "cuda_available": true,
+        "device_count": 1,
+        "devices": [
+          {
+            "compute_capability": "8.9",
+            "index": 0,
+            "name": "NVIDIA L4"
+          }
+        ],
+        "provenance": "MEASURED",
+        "pytorch_installed": true,
+        "pytorch_version": "2.5.1+cu124",
+        "status": "AVAILABLE",
+        "torch_cuda_version": "12.4"
+      },
+      "duration_s": 1.5959,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "PyTorch 2.5.1+cu124 CUDA 12.4 functional (1 device(s)).",
+      "timestamp": "2027-01-02T09:38:05.777404+00:00"
+    },
+    {
+      "check_id": "gpu.precision_compatibility",
+      "details": {
+        "bf16_supported": true,
+        "compute_capability": "8.9",
+        "fp16_supported": true,
+        "gpu_architecture": "Ada Lovelace",
+        "native_fp8_supported": true,
+        "provenance": "THEORETICAL"
+      },
+      "duration_s": 0.0,
+      "provenance": "THEORETICAL",
+      "status": "PASSED",
+      "summary": "SM 8.9 (Ada Lovelace): BF16=True, FP8=True.",
+      "timestamp": "2027-01-02T09:38:05.777469+00:00"
+    },
+    {
+      "check_id": "gpu.colocation_association",
+      "details": {
+        "gpu_process_pids": [
+          2866
+        ],
+        "matched_pids": [
+          2866
+        ],
+        "supplied_inference_pids": [
+          2807,
+          2865,
+          2866
+        ]
+      },
+      "duration_s": 0.02,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Inference PID(s) [2866] verified on GPU GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f.",
+      "timestamp": "2027-01-02T09:38:05.797793+00:00"
+    },
+    {
+      "check_id": "gpu.profiler_permissions",
+      "details": {
+        "dcgm_available": false,
+        "dcgm_version": null,
+        "ncu_counters_permitted": true,
+        "ncu_permission_detail": "permitted",
+        "nsight_compute_available": true,
+        "nsight_compute_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+        "nsight_systems_available": true,
+        "nsight_systems_version": "NVIDIA Nsight Systems version 2025.3.1.0"
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Nsight Compute counter status: permitted.",
+      "timestamp": "2027-01-02T09:38:06.748529+00:00"
+    }
+  ],
+  "compute_capability": "8.9",
+  "cuda_runtime": {
+    "nvcc_available": true,
+    "nvcc_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "nvidia_smi_available": true,
+    "nvidia_smi_summary": "580.82.07, NVIDIA L4, GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f, 23034 MiB",
+    "provenance": "MEASURED",
+    "torch_cuda_version": "12.4"
+  },
+  "device_count": 1,
+  "devices": [
+    {
+      "compute_capability": "8.9",
+      "compute_capability_tuple": [
+        8,
+        9
+      ],
+      "driver_version": "580.82.07",
+      "gpu_architecture": "Ada Lovelace",
+      "gpu_architecture_provenance": "THEORETICAL",
+      "gpu_model": "NVIDIA L4",
+      "gpu_sm_utilization_pct": 0.0,
+      "gpu_uuid": "GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f",
+      "index": 0,
+      "nvml_memory_controller_utilization_pct": 0.0,
+      "vram_capacity_utilization_pct": 83.42,
+      "vram_total_gb": 22.494,
+      "vram_total_mib": 23034.0,
+      "vram_used_gb": 18.764,
+      "vram_used_mib": 19214.0
+    }
+  ],
+  "dram_bandwidth_achieved_gbps": null,
+  "dram_bandwidth_achieved_provenance": "UNAVAILABLE",
+  "driver_version": "580.82.07",
+  "gpu_architecture": "Ada Lovelace",
+  "gpu_available": true,
+  "gpu_model": "NVIDIA L4",
+  "gpu_process_pids": [
+    2866
+  ],
+  "gpu_sm_utilization_pct": 0.0,
+  "gpu_uuid": "GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f",
+  "model_fit_preflight": null,
+  "nvml_available": true,
+  "nvml_memory_controller_utilization_pct": 0.0,
+  "precision_support": {
+    "bf16_supported": true,
+    "compute_capability": "8.9",
+    "fp16_supported": true,
+    "gpu_architecture": "Ada Lovelace",
+    "native_fp8_supported": true,
+    "provenance": "THEORETICAL"
+  },
+  "profilers": {
+    "dcgm_available": false,
+    "dcgm_version": null,
+    "ncu_counters_permitted": true,
+    "ncu_permission_detail": "permitted",
+    "nsight_compute_available": true,
+    "nsight_compute_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+    "nsight_systems_available": true,
+    "nsight_systems_version": "NVIDIA Nsight Systems version 2025.3.1.0"
+  },
+  "pytorch_cuda": {
+    "cuda_available": true,
+    "device_count": 1,
+    "devices": [
+      {
+        "compute_capability": "8.9",
+        "index": 0,
+        "name": "NVIDIA L4"
+      }
+    ],
+    "provenance": "MEASURED",
+    "pytorch_installed": true,
+    "pytorch_version": "2.5.1+cu124",
+    "status": "AVAILABLE",
+    "torch_cuda_version": "12.4"
+  },
+  "telemetry_status": "AVAILABLE",
+  "vram_capacity_utilization_pct": 83.42,
+  "vram_total_gb": 22.494,
+  "vram_used_gb": 18.764
+}

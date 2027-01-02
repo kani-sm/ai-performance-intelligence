@@ -1,0 +1,76 @@
+{
+  "checks": [
+    {
+      "check_id": "gpu.hardware_detection",
+      "details": {
+        "nvidia_smi_found": false,
+        "reason": "nvidia_smi_not_found"
+      },
+      "duration_s": 0.0,
+      "provenance": "UNAVAILABLE",
+      "status": "SKIPPED_NO_GPU",
+      "summary": "No NVIDIA GPU detected (nvidia_smi_not_found).",
+      "timestamp": "2027-01-02T07:02:36.698991+00:00"
+    },
+    {
+      "check_id": "gpu.nvml_telemetry",
+      "details": {
+        "nvml_available": false,
+        "reason": "pynvml_not_installed"
+      },
+      "duration_s": 0.0,
+      "provenance": "UNAVAILABLE",
+      "status": "UNAVAILABLE",
+      "summary": "NVML telemetry unavailable (pynvml_not_installed).",
+      "timestamp": "2027-01-02T07:02:36.699002+00:00"
+    },
+    {
+      "check_id": "gpu.pytorch_cuda",
+      "details": {
+        "cuda_available": false,
+        "device_count": 0,
+        "devices": [],
+        "provenance": "UNAVAILABLE",
+        "pytorch_installed": false,
+        "pytorch_version": null,
+        "status": "PYTORCH_NOT_INSTALLED",
+        "torch_cuda_version": null
+      },
+      "duration_s": 0.0002,
+      "provenance": "UNAVAILABLE",
+      "status": "UNAVAILABLE",
+      "summary": "PyTorch not installed; CUDA access cannot be verified via PyTorch.",
+      "timestamp": "2027-01-02T07:02:36.698956+00:00"
+    }
+  ],
+  "cuda_runtime": {
+    "nvcc_available": false,
+    "nvcc_version": null,
+    "nvidia_smi_available": false,
+    "nvidia_smi_summary": null,
+    "provenance": "UNAVAILABLE",
+    "torch_cuda_version": null
+  },
+  "devices": [],
+  "dram_bandwidth_achieved_gbps": null,
+  "dram_bandwidth_achieved_provenance": "UNAVAILABLE",
+  "gpu_available": false,
+  "gpu_process_pids": [],
+  "nvml_available": false,
+  "peak_memory_bandwidth_gbps": null,
+  "peak_memory_bandwidth_provenance": "UNAVAILABLE",
+  "provenance": "UNAVAILABLE",
+  "pytorch_cuda": {
+    "cuda_available": false,
+    "device_count": 0,
+    "devices": [],
+    "provenance": "UNAVAILABLE",
+    "pytorch_installed": false,
+    "pytorch_version": null,
+    "status": "PYTORCH_NOT_INSTALLED",
+    "torch_cuda_version": null
+  },
+  "reason": "nvidia_smi_not_found",
+  "require_gpu": false,
+  "telemetry_status": "UNAVAILABLE"
+}

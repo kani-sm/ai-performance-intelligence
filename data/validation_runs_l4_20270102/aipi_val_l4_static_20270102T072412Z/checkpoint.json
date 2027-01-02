@@ -1,0 +1,49 @@
+{
+  "artifact_hashes": {
+    "backend_tests/pytest_output.log": "f7dde05ca4f27e1128d1a9de411805a98a90064020e033c5cf5bf8f1ed19ea5c",
+    "backend_tests/pytest_summary.json": "3ba0df5b98555656910366317f036d4238bc11ebe9da6e154790c92e52a0be5f",
+    "backend_tests/ruff_check.log": "c8a0e71a0130f08939f4cf943a0e76b6772781743a53064b253b32dd2c26580e",
+    "backend_tests/ruff_format_check.log": "15215bcf29c85b7f0882e006be6f4058257a7f45f2637dbd864bff108786fbbd",
+    "backend_tests/target_integrity.json": "7c6d167f4c244d96d525208ceac696f95d8509892309014439ee2c57fadf89f2",
+    "database/db_readiness.json": "7409f70fb33803111a056a45df42e043e17947ac20fcc6fb4da0ee3de0b1e403",
+    "environment/environment_validation.json": "37243c0bb72a6e37261e65e799517df773e5f843e1bca820f24b00bda497a84d",
+    "environment/host_snapshot.json": "0e4e408624c84be8b387141250da9c3efda7753c37890111f0b7d4264a28e0b5",
+    "gpu/gpu_validation.json": "7cc343d74fed05ce1976554f444a7f5405ba419aeba71463ad733b9b212b92da",
+    "inference/inference_validation.json": "57113fe66698418b0076793238cb63a21ba727784b3d9bc51ecc6d3db635024e",
+    "performance/performance_validation.json": "5a7fc206c923dce35bd1db439846cc5bfbc85a2900a13eb1f0d655c8fcfd4e1a"
+  },
+  "checkpoint_sha256": "89588c8c2b823cc2bf5bc121ad3e7017d3c7f43cb69f4983af1758170d34f0b1",
+  "completed_stages": [
+    "bootstrap",
+    "environment",
+    "database_readiness",
+    "backend_tests",
+    "gpu",
+    "inference",
+    "performance"
+  ],
+  "created_at": "2027-01-02T07:26:59.163830Z",
+  "current_stage": "performance",
+  "profile_name": "colab_gpu_py312",
+  "run_id": "aipi_val_l4_static_20270102T072412Z",
+  "runtime_identity": {
+    "agent_source_version": "0.1.0",
+    "collector_host_id": null,
+    "gpu_model": "NVIDIA L4",
+    "gpu_uuid": "GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778",
+    "python_version": "3.12.3",
+    "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup"
+  },
+  "schema_version": "1.0.0",
+  "stage_statuses": {
+    "backend_tests": "FAILED",
+    "bootstrap": "PASSED",
+    "database_readiness": "PASSED",
+    "environment": "PASSED",
+    "gpu": "PASSED",
+    "inference": "UNAVAILABLE",
+    "performance": "PASSED"
+  },
+  "updated_at": "2027-01-02T07:26:59.163830Z"
+}

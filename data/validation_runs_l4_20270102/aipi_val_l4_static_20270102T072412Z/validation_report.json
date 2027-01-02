@@ -1,0 +1,721 @@
+{
+  "agent_source_root": "/content/aipi_validation_agent",
+  "completed_at": "2027-01-02T07:27:02.772958Z",
+  "evidence": [
+    {
+      "captured_at": "2027-01-02T07:24:29.688748Z",
+      "evidence_id": "env-host-snapshot",
+      "kind": "env_snapshot",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/host_snapshot.json",
+      "secret_scan_passed": true,
+      "sha256": "0e4e408624c84be8b387141250da9c3efda7753c37890111f0b7d4264a28e0b5",
+      "size_bytes": 2291,
+      "stage_id": "environment"
+    },
+    {
+      "captured_at": "2027-01-02T07:24:29.693226Z",
+      "evidence_id": "env-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/environment_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "37243c0bb72a6e37261e65e799517df773e5f843e1bca820f24b00bda497a84d",
+      "size_bytes": 1228,
+      "stage_id": "environment"
+    },
+    {
+      "captured_at": "2027-01-02T07:24:32.899015Z",
+      "evidence_id": "db-readiness-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "database/db_readiness.json",
+      "secret_scan_passed": true,
+      "sha256": "7409f70fb33803111a056a45df42e043e17947ac20fcc6fb4da0ee3de0b1e403",
+      "size_bytes": 329,
+      "stage_id": "database_readiness"
+    },
+    {
+      "captured_at": "2027-01-02T07:24:40.609886Z",
+      "evidence_id": "backend-ruff-check",
+      "kind": "command_output",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "backend_tests/ruff_check.log",
+      "secret_scan_passed": true,
+      "sha256": "c8a0e71a0130f08939f4cf943a0e76b6772781743a53064b253b32dd2c26580e",
+      "size_bytes": 3395,
+      "stage_id": "backend_tests"
+    },
+    {
+      "captured_at": "2027-01-02T07:24:40.728970Z",
+      "evidence_id": "backend-ruff-format-check",
+      "kind": "command_output",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "backend_tests/ruff_format_check.log",
+      "secret_scan_passed": true,
+      "sha256": "15215bcf29c85b7f0882e006be6f4058257a7f45f2637dbd864bff108786fbbd",
+      "size_bytes": 13355,
+      "stage_id": "backend_tests"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:28.047538Z",
+      "evidence_id": "backend-pytest-log",
+      "kind": "command_output",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "backend_tests/pytest_output.log",
+      "secret_scan_passed": true,
+      "sha256": "f7dde05ca4f27e1128d1a9de411805a98a90064020e033c5cf5bf8f1ed19ea5c",
+      "size_bytes": 863,
+      "stage_id": "backend_tests"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:28.051926Z",
+      "evidence_id": "backend-pytest-summary",
+      "kind": "test_report",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "backend_tests/pytest_summary.json",
+      "secret_scan_passed": true,
+      "sha256": "3ba0df5b98555656910366317f036d4238bc11ebe9da6e154790c92e52a0be5f",
+      "size_bytes": 224,
+      "stage_id": "backend_tests"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:31.331819Z",
+      "evidence_id": "backend-target-integrity",
+      "kind": "integrity_manifest",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "backend_tests/target_integrity.json",
+      "secret_scan_passed": true,
+      "sha256": "7c6d167f4c244d96d525208ceac696f95d8509892309014439ee2c57fadf89f2",
+      "size_bytes": 465,
+      "stage_id": "backend_tests"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:49.141987Z",
+      "evidence_id": "gpu-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "gpu/gpu_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "7cc343d74fed05ce1976554f444a7f5405ba419aeba71463ad733b9b212b92da",
+      "size_bytes": 6199,
+      "stage_id": "gpu"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:52.444815Z",
+      "evidence_id": "inference-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "UNAVAILABLE",
+      "redaction_applied": true,
+      "relative_path": "inference/inference_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "57113fe66698418b0076793238cb63a21ba727784b3d9bc51ecc6d3db635024e",
+      "size_bytes": 944,
+      "stage_id": "inference"
+    },
+    {
+      "captured_at": "2027-01-02T07:26:55.973224Z",
+      "evidence_id": "performance-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "performance/performance_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "5a7fc206c923dce35bd1db439846cc5bfbc85a2900a13eb1f0d655c8fcfd4e1a",
+      "size_bytes": 2968,
+      "stage_id": "performance"
+    }
+  ],
+  "evidence_output_dir": "/tmp/aipi_validation/aipi_val_l4_static_20270102T072412Z",
+  "execution_mode": "read_only",
+  "hardware_verdict": "GPU_PRESENT_READ_ONLY",
+  "honesty_statement": "Profile mode: static_validation; live workload execution approved: False; live workloads executed: False.",
+  "overall_status": "FAILED",
+  "profile_name": "colab_gpu_py312",
+  "python_version": "3.12.3",
+  "recommendations": [],
+  "run_id": "aipi_val_l4_static_20270102T072412Z",
+  "schema_version": "1.0.0",
+  "stages": [
+    {
+      "completed_at": "2027-01-02T07:24:17.085629Z",
+      "details": {
+        "live_execution_approved": false,
+        "profile_mode": "static_validation",
+        "target_pre_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c"
+      },
+      "duration_s": 3.2859,
+      "errors": [],
+      "evidence_ids": [],
+      "provenance": "MEASURED",
+      "stage_id": "bootstrap",
+      "started_at": "2027-01-02T07:24:13.799723Z",
+      "status": "PASSED",
+      "summary": "Safety preflight passed; target integrity baseline captured.",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T07:24:29.693309Z",
+      "details": {
+        "core_packages": {
+          "alembic": "1.20.1",
+          "fastapi": "0.170.9",
+          "httpx": "0.28.1",
+          "pydantic": "2.10.6",
+          "pydantic-settings": "2.17.0",
+          "pytest": "8.4.2",
+          "ruff": "0.17.8",
+          "sqlalchemy": "2.1.10",
+          "uvicorn": "0.58.0"
+        },
+        "database_readiness": {
+          "current_revision": "0005_experimentation_and_quality",
+          "database_present": true,
+          "expected_heads": [
+            "0005_experimentation_and_quality"
+          ],
+          "expected_table_count": 11,
+          "issues": [],
+          "missing_tables": [],
+          "present_table_count": 11,
+          "provenance": "MEASURED",
+          "schema_at_head": true,
+          "status": "READY"
+        },
+        "drive_mount_required": true,
+        "drive_mounted": true,
+        "gpu_packages": {
+          "nvidia-ml-py": "12.560.30",
+          "psutil": "6.1.1",
+          "torch": "2.5.1",
+          "vllm": "0.7.3"
+        },
+        "missing_markers": [],
+        "python_compatible": true,
+        "python_version": "3.12.3",
+        "required_python_major_minor": [
+          3,
+          12
+        ],
+        "target_file_count": 235,
+        "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+        "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+        "target_valid": true
+      },
+      "duration_s": 12.6076,
+      "errors": [],
+      "evidence_ids": [
+        "env-host-snapshot",
+        "env-validation-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "environment",
+      "started_at": "2027-01-02T07:24:17.085703Z",
+      "status": "PASSED",
+      "summary": "Environment verified: Python 3.12.3, target markers present, 9 core packages available.",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T07:24:32.899092Z",
+      "details": {
+        "current_revision": "0005_experimentation_and_quality",
+        "database_present": true,
+        "expected_heads": [
+          "0005_experimentation_and_quality"
+        ],
+        "expected_table_count": 11,
+        "issues": [],
+        "missing_tables": [],
+        "present_table_count": 11,
+        "provenance": "MEASURED",
+        "schema_at_head": true,
+        "status": "READY"
+      },
+      "duration_s": 0.0161,
+      "errors": [],
+      "evidence_ids": [
+        "db-readiness-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "database_readiness",
+      "started_at": "2027-01-02T07:24:32.882961Z",
+      "status": "PASSED",
+      "summary": "Read-only DB verified at Alembic head (0005_experimentation_and_quality).",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T07:26:31.331913Z",
+      "details": {
+        "checks": {
+          "pytest": {
+            "junit": {
+              "available": true,
+              "errors": 0,
+              "failed_cases": [],
+              "failures": 0,
+              "passed": 130,
+              "skipped": 2,
+              "tests": 132
+            },
+            "passed": true,
+            "returncode": 0,
+            "timed_out": false
+          },
+          "ruff_check": {
+            "passed": false,
+            "returncode": 1,
+            "timed_out": false
+          },
+          "ruff_format_check": {
+            "passed": false,
+            "returncode": 1,
+            "timed_out": false
+          }
+        },
+        "target_integrity_unchanged": true
+      },
+      "duration_s": 115.2397,
+      "errors": [
+        "ruff check failed with exit code 1.",
+        "ruff format --check failed with exit code 1."
+      ],
+      "evidence_ids": [
+        "backend-ruff-check",
+        "backend-ruff-format-check",
+        "backend-pytest-log",
+        "backend-pytest-summary",
+        "backend-target-integrity"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "backend_tests",
+      "started_at": "2027-01-02T07:24:36.092216Z",
+      "status": "FAILED",
+      "summary": "Backend test validation failed (2 error(s)).",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T07:26:49.142110Z",
+      "details": {
+        "checks": [
+          {
+            "check_id": "gpu.hardware_detection",
+            "details": {
+              "missing_properties": [],
+              "primary_device": {
+                "compute_capability": "8.9",
+                "compute_capability_tuple": [
+                  8,
+                  9
+                ],
+                "driver_version": "580.82.07",
+                "gpu_architecture": "Ada Lovelace",
+                "gpu_architecture_provenance": "THEORETICAL",
+                "gpu_model": "NVIDIA L4",
+                "gpu_sm_utilization_pct": 0.0,
+                "gpu_uuid": "GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778",
+                "index": 0,
+                "nvml_memory_controller_utilization_pct": 0.0,
+                "vram_capacity_utilization_pct": 0.0,
+                "vram_total_gb": 22.494,
+                "vram_total_mib": 23034.0,
+                "vram_used_gb": 0.0,
+                "vram_used_mib": 0.0
+              }
+            },
+            "duration_s": 0.0255,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "Detected NVIDIA L4 (UUID=GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778).",
+            "timestamp": "2027-01-02T07:26:47.701525+00:00"
+          },
+          {
+            "check_id": "gpu.nvml_telemetry",
+            "details": {
+              "device_count": 1,
+              "nvml_available": true
+            },
+            "duration_s": 0.0,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "NVML telemetry available (driver=580.82.07).",
+            "timestamp": "2027-01-02T07:26:47.701535+00:00"
+          },
+          {
+            "check_id": "gpu.pytorch_cuda",
+            "details": {
+              "cuda_available": true,
+              "device_count": 1,
+              "devices": [
+                {
+                  "compute_capability": "8.9",
+                  "index": 0,
+                  "name": "NVIDIA L4"
+                }
+              ],
+              "provenance": "MEASURED",
+              "pytorch_installed": true,
+              "pytorch_version": "2.5.1+cu124",
+              "status": "AVAILABLE",
+              "torch_cuda_version": "12.4"
+            },
+            "duration_s": 3.4736,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "PyTorch 2.5.1+cu124 CUDA 12.4 functional (1 device(s)).",
+            "timestamp": "2027-01-02T07:26:47.701492+00:00"
+          },
+          {
+            "check_id": "gpu.precision_compatibility",
+            "details": {
+              "bf16_supported": true,
+              "compute_capability": "8.9",
+              "fp16_supported": true,
+              "gpu_architecture": "Ada Lovelace",
+              "native_fp8_supported": true,
+              "provenance": "THEORETICAL"
+            },
+            "duration_s": 0.0,
+            "provenance": "THEORETICAL",
+            "status": "PASSED",
+            "summary": "SM 8.9 (Ada Lovelace): BF16=True, FP8=True.",
+            "timestamp": "2027-01-02T07:26:47.701564+00:00"
+          },
+          {
+            "check_id": "gpu.profiler_permissions",
+            "details": {
+              "dcgm_available": false,
+              "dcgm_version": null,
+              "ncu_counters_permitted": true,
+              "ncu_permission_detail": "permitted",
+              "nsight_compute_available": true,
+              "nsight_compute_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+              "nsight_systems_available": true,
+              "nsight_systems_version": "NVIDIA Nsight Systems version 2025.3.1.0"
+            },
+            "duration_s": 0.0,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "Nsight Compute counter status: permitted.",
+            "timestamp": "2027-01-02T07:26:49.134484+00:00"
+          }
+        ],
+        "compute_capability": "8.9",
+        "cuda_runtime": {
+          "nvcc_available": true,
+          "nvcc_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+          "nvidia_smi_available": true,
+          "nvidia_smi_summary": "580.82.07, NVIDIA L4, GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778, 23034 MiB",
+          "provenance": "MEASURED",
+          "torch_cuda_version": "12.4"
+        },
+        "device_count": 1,
+        "devices": [
+          {
+            "compute_capability": "8.9",
+            "compute_capability_tuple": [
+              8,
+              9
+            ],
+            "driver_version": "580.82.07",
+            "gpu_architecture": "Ada Lovelace",
+            "gpu_architecture_provenance": "THEORETICAL",
+            "gpu_model": "NVIDIA L4",
+            "gpu_sm_utilization_pct": 0.0,
+            "gpu_uuid": "GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778",
+            "index": 0,
+            "nvml_memory_controller_utilization_pct": 0.0,
+            "vram_capacity_utilization_pct": 0.0,
+            "vram_total_gb": 22.494,
+            "vram_total_mib": 23034.0,
+            "vram_used_gb": 0.0,
+            "vram_used_mib": 0.0
+          }
+        ],
+        "dram_bandwidth_achieved_gbps": null,
+        "dram_bandwidth_achieved_provenance": "UNAVAILABLE",
+        "driver_version": "580.82.07",
+        "gpu_architecture": "Ada Lovelace",
+        "gpu_available": true,
+        "gpu_model": "NVIDIA L4",
+        "gpu_process_pids": [],
+        "gpu_sm_utilization_pct": 0.0,
+        "gpu_uuid": "GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778",
+        "model_fit_preflight": null,
+        "nvml_available": true,
+        "nvml_memory_controller_utilization_pct": 0.0,
+        "precision_support": {
+          "bf16_supported": true,
+          "compute_capability": "8.9",
+          "fp16_supported": true,
+          "gpu_architecture": "Ada Lovelace",
+          "native_fp8_supported": true,
+          "provenance": "THEORETICAL"
+        },
+        "profilers": {
+          "dcgm_available": false,
+          "dcgm_version": null,
+          "ncu_counters_permitted": true,
+          "ncu_permission_detail": "permitted",
+          "nsight_compute_available": true,
+          "nsight_compute_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+          "nsight_systems_available": true,
+          "nsight_systems_version": "NVIDIA Nsight Systems version 2025.3.1.0"
+        },
+        "pytorch_cuda": {
+          "cuda_available": true,
+          "device_count": 1,
+          "devices": [
+            {
+              "compute_capability": "8.9",
+              "index": 0,
+              "name": "NVIDIA L4"
+            }
+          ],
+          "provenance": "MEASURED",
+          "pytorch_installed": true,
+          "pytorch_version": "2.5.1+cu124",
+          "status": "AVAILABLE",
+          "torch_cuda_version": "12.4"
+        },
+        "telemetry_status": "AVAILABLE",
+        "vram_capacity_utilization_pct": 0.0,
+        "vram_total_gb": 22.494,
+        "vram_used_gb": 0.0
+      },
+      "duration_s": 14.3264,
+      "errors": [],
+      "evidence_ids": [
+        "gpu-validation-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "gpu",
+      "started_at": "2027-01-02T07:26:34.815665Z",
+      "status": "PASSED",
+      "summary": "GPU verified: NVIDIA L4 (UUID=GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778, SM 8.9, NVML=AVAILABLE).",
+      "warnings": []
+    },
+    {
+      "completed_at": "2027-01-02T07:26:52.444914Z",
+      "details": {
+        "checks": [
+          {
+            "check_id": "inference.endpoint_validation",
+            "details": {
+              "embedded_credentials_redacted": false,
+              "endpoint_url": "http://127.0.0.1:8000"
+            },
+            "duration_s": 0.0,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "Validated read-only endpoint http://127.0.0.1:8000.",
+            "timestamp": "2027-01-02T07:26:52.316931+00:00"
+          },
+          {
+            "check_id": "inference.health",
+            "details": {
+              "errors": [
+                "service_unreachable"
+              ]
+            },
+            "duration_s": 0.1225,
+            "provenance": "UNAVAILABLE",
+            "status": "UNAVAILABLE",
+            "summary": "No running inference service reachable at http://127.0.0.1:8000.",
+            "timestamp": "2027-01-02T07:26:52.439471+00:00"
+          }
+        ],
+        "endpoint_url": "http://127.0.0.1:8000",
+        "provenance": "UNAVAILABLE",
+        "reason": "service_not_running_or_unreachable",
+        "service_running": false
+      },
+      "duration_s": 0.1314,
+      "errors": [],
+      "evidence_ids": [
+        "inference-validation-summary"
+      ],
+      "provenance": "UNAVAILABLE",
+      "stage_id": "inference",
+      "started_at": "2027-01-02T07:26:52.313489Z",
+      "status": "UNAVAILABLE",
+      "summary": "Inference service unavailable at http://127.0.0.1:8000; no server was started or modified.",
+      "warnings": [
+        "No running inference service detected; read-only validator did not start one."
+      ]
+    },
+    {
+      "completed_at": "2027-01-02T07:26:55.973350Z",
+      "details": {
+        "checks": [
+          {
+            "check_id": "perf.manifest_integrity",
+            "details": {
+              "errors": [],
+              "files_verified": 11,
+              "present": true,
+              "provenance": "MEASURED",
+              "valid": true
+            },
+            "duration_s": 0.0,
+            "provenance": "MEASURED",
+            "status": "PASSED",
+            "summary": "Colab artifact manifest verified (11 file(s)).",
+            "timestamp": "2027-01-02T07:26:55.763667+00:00"
+          },
+          {
+            "check_id": "perf.profiler_evidence",
+            "details": {
+              "cuda_api_overhead_evidence_available": false,
+              "errors": [],
+              "kernel_level_evidence_available": false,
+              "ncu_files": [],
+              "nsys_files": [],
+              "warnings": [
+                "No Nsight Compute (.csv) kernel-level evidence found.",
+                "No Nsight Systems (.nsys-rep/.txt) CUDA API trace evidence found."
+              ]
+            },
+            "duration_s": 0.0,
+            "provenance": "UNAVAILABLE",
+            "status": "UNAVAILABLE",
+            "summary": "Kernel evidence=False, CUDA API evidence=False.",
+            "timestamp": "2027-01-02T07:26:55.967056+00:00"
+          }
+        ],
+        "evidence_found": true,
+        "experiment_bundles": {
+          "artifacts/colab_experiments/experiment_c_results.json": {
+            "comparison": {
+              "blocking_differences": {
+                "prompt_tokens_target": {
+                  "baseline": [
+                    "3055"
+                  ],
+                  "candidate": [
+                    "1024"
+                  ]
+                }
+              },
+              "comparable": false,
+              "config_differences": {
+                "prompt_tokens_target": {
+                  "baseline": [
+                    "3055"
+                  ],
+                  "candidate": [
+                    "1024"
+                  ]
+                }
+              },
+              "provenance": "UNAVAILABLE",
+              "throughput_delta_pct": null
+            },
+            "concurrency": 80,
+            "error_rate": 0.0,
+            "errors": [],
+            "experiment": "EXPERIMENT_C_PROMPT_LENGTH",
+            "max_tokens": 512,
+            "model": "Qwen/Qwen2.5-1.5B-Instruct",
+            "run_counts_by_config": {
+              "BASELINE": 3,
+              "CANDIDATE": 3
+            },
+            "valid": true,
+            "warnings": [
+              "artifacts/colab_experiments/experiment_c_results.json: Baseline and candidate runs are not directly comparable (differences=['prompt_tokens_target']); performance improvement not claimed."
+            ]
+          }
+        },
+        "live_benchmark_executed": false,
+        "live_experiment_requires_explicit_approval": true,
+        "manifest_integrity": {
+          "errors": [],
+          "files_verified": 11,
+          "present": true,
+          "provenance": "MEASURED",
+          "valid": true
+        },
+        "observed_provenances": [
+          "MEASURED"
+        ],
+        "profiler_evidence": {
+          "cuda_api_overhead_evidence_available": false,
+          "errors": [],
+          "kernel_level_evidence_available": false,
+          "ncu_files": [],
+          "nsys_files": [],
+          "warnings": [
+            "No Nsight Compute (.csv) kernel-level evidence found.",
+            "No Nsight Systems (.nsys-rep/.txt) CUDA API trace evidence found."
+          ]
+        },
+        "trace_archives": {}
+      },
+      "duration_s": 0.3483,
+      "errors": [],
+      "evidence_ids": [
+        "performance-validation-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "performance",
+      "started_at": "2027-01-02T07:26:55.625026Z",
+      "status": "PASSED",
+      "summary": "Validated 0 trace archive(s) and 1 experiment bundle(s) read-only.",
+      "warnings": [
+        "artifacts/colab_experiments/experiment_c_results.json: Baseline and candidate runs are not directly comparable (differences=['prompt_tokens_target']); performance improvement not claimed.",
+        "No Nsight Compute (.csv) kernel-level evidence found.",
+        "No Nsight Systems (.nsys-rep/.txt) CUDA API trace evidence found."
+      ]
+    },
+    {
+      "completed_at": "2027-01-02T07:27:02.772859Z",
+      "details": {
+        "manifest_path": "/tmp/aipi_validation/aipi_val_l4_static_20270102T072412Z/manifest.json",
+        "manifest_sha256": "7fd7972e50ba604947398c4ec50cdc4859679324001cdca9a491a64840f2e5c3"
+      },
+      "duration_s": 0.2213,
+      "errors": [],
+      "evidence_ids": [],
+      "provenance": "MEASURED",
+      "stage_id": "evidence_manifest",
+      "started_at": "2027-01-02T07:27:02.551595Z",
+      "status": "PASSED",
+      "summary": "Finalized manifest.json (11 artifact(s)).",
+      "warnings": []
+    }
+  ],
+  "started_at": "2027-01-02T07:24:13.797164Z",
+  "target_integrity": {
+    "added_files": [],
+    "digest_algorithm": "sha256",
+    "files_checked": 235,
+    "modified_files": [],
+    "post_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "pre_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "removed_files": [],
+    "skipped_symlinks": [],
+    "target_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+    "unchanged": true
+  },
+  "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup"
+}

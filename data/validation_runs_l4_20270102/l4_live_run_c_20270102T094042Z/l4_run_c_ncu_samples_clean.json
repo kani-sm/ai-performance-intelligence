@@ -1,0 +1,82 @@
+[
+  {
+    "benchmark_id": "l4_run_c_smoke_clean",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": 238.594119,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:41:21.580310+00:00",
+    "source": "nsight_compute",
+    "provenance": "MEASURED",
+    "raw_metric_name": "dram__bytes.sum.per_second",
+    "labels_json": {
+      "ncu_invocation_id": "0",
+      "kernel_name": "enable_if<!T7, void>::type kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 0, 1, 0, 0, 8, 0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>>(T13)",
+      "raw_unit": "byte/s",
+      "method": "direct_ncu_dram_bytes_per_second"
+    }
+  },
+  {
+    "benchmark_id": "l4_run_c_smoke_clean",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": 244.18515,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:41:21.580310+00:00",
+    "source": "nsight_compute",
+    "provenance": "MEASURED",
+    "raw_metric_name": "dram__bytes.sum.per_second",
+    "labels_json": {
+      "ncu_invocation_id": "1",
+      "kernel_name": "enable_if<!T7, void>::type kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 0, 1, 0, 0, 8, 0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>>(T13)",
+      "raw_unit": "byte/s",
+      "method": "direct_ncu_dram_bytes_per_second"
+    }
+  },
+  {
+    "benchmark_id": "l4_run_c_smoke_clean",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": 241.69762,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:41:21.580310+00:00",
+    "source": "nsight_compute",
+    "provenance": "MEASURED",
+    "raw_metric_name": "dram__bytes.sum.per_second",
+    "labels_json": {
+      "ncu_invocation_id": "2",
+      "kernel_name": "enable_if<!T7, void>::type kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 0, 1, 0, 0, 8, 0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>>(T13)",
+      "raw_unit": "byte/s",
+      "method": "direct_ncu_dram_bytes_per_second"
+    }
+  },
+  {
+    "benchmark_id": "l4_run_c_smoke_clean",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": 243.274262,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:41:21.580310+00:00",
+    "source": "nsight_compute",
+    "provenance": "MEASURED",
+    "raw_metric_name": "dram__bytes.sum.per_second",
+    "labels_json": {
+      "ncu_invocation_id": "3",
+      "kernel_name": "enable_if<!T7, void>::type kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 0, 1, 0, 0, 8, 0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>>(T13)",
+      "raw_unit": "byte/s",
+      "method": "direct_ncu_dram_bytes_per_second"
+    }
+  },
+  {
+    "benchmark_id": "l4_run_c_smoke_clean",
+    "metric_name": "dram_bandwidth_achieved_gbps",
+    "value": 241.955161,
+    "unit": "GB/s",
+    "timestamp": "2027-01-02T09:41:21.580310+00:00",
+    "source": "nsight_compute",
+    "provenance": "MEASURED",
+    "raw_metric_name": "dram__bytes.sum.per_second",
+    "labels_json": {
+      "ncu_invocation_id": "4",
+      "kernel_name": "enable_if<!T7, void>::type kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 0, 1, 0, 0, 8, 0, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<const __nv_bfloat16>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>>(T13)",
+      "raw_unit": "byte/s",
+      "method": "direct_ncu_dram_bytes_per_second"
+    }
+  }
+]

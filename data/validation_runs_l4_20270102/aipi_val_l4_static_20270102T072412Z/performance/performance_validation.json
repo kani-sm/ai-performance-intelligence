@@ -1,0 +1,106 @@
+{
+  "checks": [
+    {
+      "check_id": "perf.manifest_integrity",
+      "details": {
+        "errors": [],
+        "files_verified": 11,
+        "present": true,
+        "provenance": "MEASURED",
+        "valid": true
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Colab artifact manifest verified (11 file(s)).",
+      "timestamp": "2027-01-02T07:26:55.763667+00:00"
+    },
+    {
+      "check_id": "perf.profiler_evidence",
+      "details": {
+        "cuda_api_overhead_evidence_available": false,
+        "errors": [],
+        "kernel_level_evidence_available": false,
+        "ncu_files": [],
+        "nsys_files": [],
+        "warnings": [
+          "No Nsight Compute (.csv) kernel-level evidence found.",
+          "No Nsight Systems (.nsys-rep/.txt) CUDA API trace evidence found."
+        ]
+      },
+      "duration_s": 0.0,
+      "provenance": "UNAVAILABLE",
+      "status": "UNAVAILABLE",
+      "summary": "Kernel evidence=False, CUDA API evidence=False.",
+      "timestamp": "2027-01-02T07:26:55.967056+00:00"
+    }
+  ],
+  "evidence_found": true,
+  "experiment_bundles": {
+    "artifacts/colab_experiments/experiment_c_results.json": {
+      "comparison": {
+        "blocking_differences": {
+          "prompt_tokens_target": {
+            "baseline": [
+              "3055"
+            ],
+            "candidate": [
+              "1024"
+            ]
+          }
+        },
+        "comparable": false,
+        "config_differences": {
+          "prompt_tokens_target": {
+            "baseline": [
+              "3055"
+            ],
+            "candidate": [
+              "1024"
+            ]
+          }
+        },
+        "provenance": "UNAVAILABLE",
+        "throughput_delta_pct": null
+      },
+      "concurrency": 80,
+      "error_rate": 0.0,
+      "errors": [],
+      "experiment": "EXPERIMENT_C_PROMPT_LENGTH",
+      "max_tokens": 512,
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "run_counts_by_config": {
+        "BASELINE": 3,
+        "CANDIDATE": 3
+      },
+      "valid": true,
+      "warnings": [
+        "artifacts/colab_experiments/experiment_c_results.json: Baseline and candidate runs are not directly comparable (differences=['prompt_tokens_target']); performance improvement not claimed."
+      ]
+    }
+  },
+  "live_benchmark_executed": false,
+  "live_experiment_requires_explicit_approval": true,
+  "manifest_integrity": {
+    "errors": [],
+    "files_verified": 11,
+    "present": true,
+    "provenance": "MEASURED",
+    "valid": true
+  },
+  "observed_provenances": [
+    "MEASURED"
+  ],
+  "profiler_evidence": {
+    "cuda_api_overhead_evidence_available": false,
+    "errors": [],
+    "kernel_level_evidence_available": false,
+    "ncu_files": [],
+    "nsys_files": [],
+    "warnings": [
+      "No Nsight Compute (.csv) kernel-level evidence found.",
+      "No Nsight Systems (.nsys-rep/.txt) CUDA API trace evidence found."
+    ]
+  },
+  "trace_archives": {}
+}

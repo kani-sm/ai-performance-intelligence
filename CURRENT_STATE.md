@@ -106,7 +106,7 @@
    - `docs/LIMITATIONS.md` and `docs/INDEPENDENT_AUDIT_REPORT.md` reflect the `2026-12-29` snapshot (before `2027-01-02` L4 runs and uncommitted Stage 1/2A).
    - `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` reflects the pre-Colab local CPU-only state.
 2. **Drive vs. local source drift:** `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md` notes the Google Drive backup (`235` files) still lacks local Stage 1, Stage 2A, and `ncu --csv` preamble-skip updates, and had `2` Ruff `I001` + `5` formatting issues.
-3. **Raw L4 evidence not in local repo:** Drive artifacts (`G:\My Drive\AIPI\validation_runs\` / `/content/drive/MyDrive/AIPI/validation_runs/`) were not re-opened or hashed inside this local session.
+3. **Large raw L4 artifacts remain on Google Drive (SHA-256 verified):** `69` compact reports/CSVs/manifests (`239,183` bytes) are archived in `data/validation_runs_l4_20270102/`; the `23` large raw JSON/DB/log files (`195,539,392` bytes) on `G:\My Drive\AIPI\validation_runs\` are SHA-256-indexed in `data/validation_runs_l4_20270102/SHA256_MANIFEST.json` (`secret_scan_hits: 0`).
 4. **Testing gaps:**
    - Full backend `pytest` suite has **not** been re-run as a single pass after adding Stage 2A (`test_ncu_importer.py`, updated `test_l4_validation_readiness.py`).
    - `validation_agent/tests/` (16 modules from `7c4aa0b`) were **not** executed in this session.

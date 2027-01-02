@@ -1,0 +1,129 @@
+{
+  "checks": [
+    {
+      "check_id": "inference.endpoint_validation",
+      "details": {
+        "embedded_credentials_redacted": false,
+        "endpoint_url": "http://127.0.0.1:8000"
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Validated read-only endpoint http://127.0.0.1:8000.",
+      "timestamp": "2027-01-02T09:38:08.011560+00:00"
+    },
+    {
+      "check_id": "inference.health",
+      "details": {
+        "http_status": 200,
+        "ok": true
+      },
+      "duration_s": 0.1213,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Endpoint /health returned 200 OK.",
+      "timestamp": "2027-01-02T09:38:08.132906+00:00"
+    },
+    {
+      "check_id": "inference.version",
+      "details": {
+        "prefix_caching_default_on": false,
+        "version": "0.7.3"
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Server version: 0.7.3.",
+      "timestamp": "2027-01-02T09:38:08.132936+00:00"
+    },
+    {
+      "check_id": "inference.model_identity",
+      "details": {
+        "expected_model": "Qwen/Qwen2.5-1.5B-Instruct",
+        "exposed_models": [
+          "Qwen/Qwen2.5-1.5B-Instruct"
+        ]
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "Exposed model(s): ['Qwen/Qwen2.5-1.5B-Instruct'].",
+      "timestamp": "2027-01-02T09:38:08.132951+00:00"
+    },
+    {
+      "check_id": "inference.runtime_config",
+      "details": {
+        "config_sources": [
+          "deployment/gpu/.env.gpu",
+          "deployment/gpu/artifacts/last_vllm_launch_command.txt"
+        ],
+        "runtime_config": {
+          "dtype": "bfloat16",
+          "gpu_memory_utilization": 0.88,
+          "kv_cache_dtype": "auto",
+          "max_model_len": 2048,
+          "tensor_parallel_size": 1
+        },
+        "unavailable_fields": []
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "All runtime configuration fields captured.",
+      "timestamp": "2027-01-02T09:38:08.132964+00:00"
+    },
+    {
+      "check_id": "inference.colocation",
+      "details": {
+        "association_status": "VERIFIED",
+        "attach_gpu_telemetry": true,
+        "confirm_colocation": true,
+        "gpu_uuid": "GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f",
+        "is_loopback_url": true,
+        "matched_gpu_pids": [
+          2866
+        ],
+        "provenance": "MEASURED",
+        "warnings": [
+          "Endpoint uses loopback address (localhost/127.0.0.1); loopback does not prove co-location because SSH tunnels or proxies can mask remote GPU servers."
+        ]
+      },
+      "duration_s": 0.0,
+      "provenance": "MEASURED",
+      "status": "PASSED",
+      "summary": "GPU co-location status: VERIFIED.",
+      "timestamp": "2027-01-02T09:38:08.133014+00:00"
+    }
+  ],
+  "colocation": {
+    "association_status": "VERIFIED",
+    "attach_gpu_telemetry": true,
+    "confirm_colocation": true,
+    "gpu_uuid": "GPU-cd8758a0-4d81-89b6-7941-72c4bf87905f",
+    "is_loopback_url": true,
+    "matched_gpu_pids": [
+      2866
+    ],
+    "provenance": "MEASURED",
+    "warnings": [
+      "Endpoint uses loopback address (localhost/127.0.0.1); loopback does not prove co-location because SSH tunnels or proxies can mask remote GPU servers."
+    ]
+  },
+  "endpoint_configured": true,
+  "endpoint_url": "http://127.0.0.1:8000",
+  "expected_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "exposed_models": [
+    "Qwen/Qwen2.5-1.5B-Instruct"
+  ],
+  "prefix_caching_default_on": false,
+  "runtime_config": {
+    "dtype": "bfloat16",
+    "gpu_memory_utilization": 0.88,
+    "kv_cache_dtype": "auto",
+    "max_model_len": 2048,
+    "tensor_parallel_size": 1
+  },
+  "service_running": true,
+  "vllm_version": "0.7.3",
+  "vllm_version_provenance": "MEASURED"
+}

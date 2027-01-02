@@ -1,0 +1,151 @@
+{
+  "scenario": "run_e_negative_control",
+  "overall_status": "FALSE_POSITIVE_DETECTED",
+  "expected_rule_ids": [
+    "RULE_EVIDENCE_RELIABILITY",
+    "RULE_GPU_COMPUTE_SATURATION",
+    "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE",
+    "RULE_KV_CACHE_PRESSURE",
+    "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION",
+    "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING",
+    "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION",
+    "RULE_DECODE_VS_PREFILL",
+    "RULE_CPU_HOST_BOTTLENECK"
+  ],
+  "imported_benchmark_ids": [
+    "6cc1122b-74f9-40a5-a473-182d11e6cb20",
+    "f90b19e2-f10e-4d9b-aef2-550e21524ed6",
+    "f8bf5394-bae5-4668-9b8a-4a6bd044de41"
+  ],
+  "runs": [
+    {
+      "benchmark_id": "6cc1122b-74f9-40a5-a473-182d11e6cb20",
+      "overall_provenance": "MEASURED",
+      "diagnostic_statuses": {
+        "RULE_EVIDENCE_RELIABILITY": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_GPU_COMPUTE_SATURATION": "DETECTED",
+        "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE": "INSUFFICIENT_EVIDENCE",
+        "RULE_KV_CACHE_PRESSURE": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING": "INSUFFICIENT_EVIDENCE",
+        "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_DECODE_VS_PREFILL": "DETECTED",
+        "RULE_CPU_HOST_BOTTLENECK": "NO_SIGNIFICANT_BOTTLENECK_DETECTED"
+      },
+      "evaluation": {
+        "scenario": "run_e_negative_control",
+        "status": "FALSE_POSITIVE_DETECTED",
+        "total_rules": 9,
+        "evaluable_count": 7,
+        "healthy_count": 5,
+        "insufficient_count": 2,
+        "detected_count": 2,
+        "invalid_count": 0,
+        "missing_rules": [],
+        "detected_rules": [
+          "RULE_DECODE_VS_PREFILL",
+          "RULE_GPU_COMPUTE_SATURATION"
+        ],
+        "insufficient_evidence_rules": [
+          "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING",
+          "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE"
+        ],
+        "healthy_rules": [
+          "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION",
+          "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION",
+          "RULE_CPU_HOST_BOTTLENECK",
+          "RULE_EVIDENCE_RELIABILITY",
+          "RULE_KV_CACHE_PRESSURE"
+        ],
+        "invalid_rules": {},
+        "reason": "Negative control flagged unexpected bottlenecks: RULE_DECODE_VS_PREFILL, RULE_GPU_COMPUTE_SATURATION."
+      }
+    },
+    {
+      "benchmark_id": "f90b19e2-f10e-4d9b-aef2-550e21524ed6",
+      "overall_provenance": "MEASURED",
+      "diagnostic_statuses": {
+        "RULE_EVIDENCE_RELIABILITY": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_GPU_COMPUTE_SATURATION": "DETECTED",
+        "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE": "INSUFFICIENT_EVIDENCE",
+        "RULE_KV_CACHE_PRESSURE": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING": "INSUFFICIENT_EVIDENCE",
+        "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_DECODE_VS_PREFILL": "DETECTED",
+        "RULE_CPU_HOST_BOTTLENECK": "NO_SIGNIFICANT_BOTTLENECK_DETECTED"
+      },
+      "evaluation": {
+        "scenario": "run_e_negative_control",
+        "status": "FALSE_POSITIVE_DETECTED",
+        "total_rules": 9,
+        "evaluable_count": 7,
+        "healthy_count": 5,
+        "insufficient_count": 2,
+        "detected_count": 2,
+        "invalid_count": 0,
+        "missing_rules": [],
+        "detected_rules": [
+          "RULE_DECODE_VS_PREFILL",
+          "RULE_GPU_COMPUTE_SATURATION"
+        ],
+        "insufficient_evidence_rules": [
+          "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING",
+          "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE"
+        ],
+        "healthy_rules": [
+          "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION",
+          "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION",
+          "RULE_CPU_HOST_BOTTLENECK",
+          "RULE_EVIDENCE_RELIABILITY",
+          "RULE_KV_CACHE_PRESSURE"
+        ],
+        "invalid_rules": {},
+        "reason": "Negative control flagged unexpected bottlenecks: RULE_DECODE_VS_PREFILL, RULE_GPU_COMPUTE_SATURATION."
+      }
+    },
+    {
+      "benchmark_id": "f8bf5394-bae5-4668-9b8a-4a6bd044de41",
+      "overall_provenance": "MEASURED",
+      "diagnostic_statuses": {
+        "RULE_EVIDENCE_RELIABILITY": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_GPU_COMPUTE_SATURATION": "DETECTED",
+        "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE": "INSUFFICIENT_EVIDENCE",
+        "RULE_KV_CACHE_PRESSURE": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING": "INSUFFICIENT_EVIDENCE",
+        "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION": "NO_SIGNIFICANT_BOTTLENECK_DETECTED",
+        "RULE_DECODE_VS_PREFILL": "DETECTED",
+        "RULE_CPU_HOST_BOTTLENECK": "NO_SIGNIFICANT_BOTTLENECK_DETECTED"
+      },
+      "evaluation": {
+        "scenario": "run_e_negative_control",
+        "status": "FALSE_POSITIVE_DETECTED",
+        "total_rules": 9,
+        "evaluable_count": 7,
+        "healthy_count": 5,
+        "insufficient_count": 2,
+        "detected_count": 2,
+        "invalid_count": 0,
+        "missing_rules": [],
+        "detected_rules": [
+          "RULE_DECODE_VS_PREFILL",
+          "RULE_GPU_COMPUTE_SATURATION"
+        ],
+        "insufficient_evidence_rules": [
+          "RULE_CAPACITY_RELATED_SCHEDULER_QUEUING",
+          "RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE"
+        ],
+        "healthy_rules": [
+          "RULE_A_KV_CACHE_PRESSURE_AND_PREEMPTION",
+          "RULE_B_QUEUEING_AND_SCHEDULING_SATURATION",
+          "RULE_CPU_HOST_BOTTLENECK",
+          "RULE_EVIDENCE_RELIABILITY",
+          "RULE_KV_CACHE_PRESSURE"
+        ],
+        "invalid_rules": {},
+        "reason": "Negative control flagged unexpected bottlenecks: RULE_DECODE_VS_PREFILL, RULE_GPU_COMPUTE_SATURATION."
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "core_packages": {
+    "alembic": null,
+    "fastapi": null,
+    "httpx": "0.29.0",
+    "pydantic": "2.14.4",
+    "pydantic-settings": null,
+    "pytest": null,
+    "ruff": null,
+    "sqlalchemy": null,
+    "uvicorn": null
+  },
+  "database_readiness": {
+    "current_revision": "0005_experimentation_and_quality",
+    "database_present": true,
+    "expected_heads": [
+      "0005_experimentation_and_quality"
+    ],
+    "expected_table_count": 11,
+    "issues": [],
+    "missing_tables": [],
+    "present_table_count": 11,
+    "provenance": "MEASURED",
+    "schema_at_head": true,
+    "status": "READY"
+  },
+  "drive_mount_required": true,
+  "drive_mounted": true,
+  "gpu_packages": {
+    "nvidia-ml-py": null,
+    "psutil": null,
+    "torch": null,
+    "vllm": null
+  },
+  "missing_markers": [],
+  "python_compatible": true,
+  "python_version": "3.12.3",
+  "required_python_major_minor": [
+    3,
+    12
+  ],
+  "target_file_count": 235,
+  "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+  "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+  "target_valid": true
+}

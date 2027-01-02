@@ -1,0 +1,14 @@
+{
+  "current_revision": "0005_experimentation_and_quality",
+  "database_present": true,
+  "expected_heads": [
+    "0005_experimentation_and_quality"
+  ],
+  "expected_table_count": 11,
+  "issues": [],
+  "missing_tables": [],
+  "present_table_count": 11,
+  "provenance": "MEASURED",
+  "schema_at_head": true,
+  "status": "READY"
+}

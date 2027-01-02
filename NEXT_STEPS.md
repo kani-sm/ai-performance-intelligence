@@ -22,7 +22,7 @@
 
 1. **Enable client-side streaming TTFT/TPOT/E2E capture in `scripts/run_real_gpu_optimization_experiment.py`:**
    - Currently `ttft_ms`, `tpot_ms`, and `e2e_latency_*` are `UNAVAILABLE` in Run F's comparison table (`COLAB_L4_LIVE_VALIDATION_SUMMARY.md`).
-2. **Import/mirror validated L4 evidence artifacts into local repo (`data/traces/` or referenced manifest)** if portfolio reproducibility requires local inspection (without overwriting historical T4 rows in `backend/ai_perf_intel.db`).
+2. **Compact L4 evidence archived (`data/validation_runs_l4_20270102/`):** `69` compact files + `SHA256_MANIFEST.json` (hashing all `23` Drive files) committed locally and pushed to `origin/master`. Historical T4 rows in `backend/ai_perf_intel.db` remain untouched.
 3. **Reconcile stale documentation:**
    - Update `docs/IMPLEMENTATION_PLAN.md` (currently shows Steps 5–7 as `Planned`).
    - Update `docs/LIMITATIONS.md` and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` to cross-reference the `2027-01-02` L4 live runs accurately while keeping T4 historical caveats intact.

@@ -1,0 +1,30 @@
+{
+  "endpoint_url": "http://127.0.0.1:8000",
+  "probe": {
+    "errors": [],
+    "health": {
+      "http_status": 200,
+      "ok": true
+    },
+    "metrics": {
+      "http_status": 200,
+      "ok": true,
+      "sample_line_count": 26
+    },
+    "models": {
+      "max_model_len": 2048,
+      "model_ids": [
+        "Qwen/Qwen2.5-1.5B-Instruct"
+      ],
+      "ok": true
+    },
+    "reachable": true,
+    "timed_out": false,
+    "version": {
+      "ok": true,
+      "provenance": "MEASURED",
+      "version": "0.7.3"
+    }
+  },
+  "sanitized_errors": []
+}

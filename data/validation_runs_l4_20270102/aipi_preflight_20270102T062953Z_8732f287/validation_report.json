@@ -1,0 +1,206 @@
+{
+  "agent_source_root": "/content/aipi_validation_agent",
+  "completed_at": "2027-01-02T06:31:32.563745Z",
+  "evidence": [
+    {
+      "captured_at": "2027-01-02T06:29:53.949445Z",
+      "evidence_id": "preflight-dependency-inspection",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "preflight/dependency_inspection.json",
+      "secret_scan_passed": true,
+      "sha256": "07fe849fb17f85b6c72edde49267e46f62fcdfe63ab562fea7e9f875eefdb6f8",
+      "size_bytes": 1404,
+      "stage_id": "bootstrap"
+    },
+    {
+      "captured_at": "2027-01-02T06:31:25.416407Z",
+      "evidence_id": "env-host-snapshot",
+      "kind": "env_snapshot",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/host_snapshot.json",
+      "secret_scan_passed": true,
+      "sha256": "ad9ff72526ecf85f175047d95424c0dba53d503fad06718dfe36ebd20fe363bc",
+      "size_bytes": 1474,
+      "stage_id": "environment"
+    },
+    {
+      "captured_at": "2027-01-02T06:31:25.423170Z",
+      "evidence_id": "env-validation-summary",
+      "kind": "json_artifact",
+      "metadata": {},
+      "provenance": "MEASURED",
+      "redaction_applied": true,
+      "relative_path": "environment/environment_validation.json",
+      "secret_scan_passed": true,
+      "sha256": "b7a9161fb6ff940331c51a2fcbfd643e9a156904caf95c0fde6db941ec935245",
+      "size_bytes": 1184,
+      "stage_id": "environment"
+    }
+  ],
+  "evidence_output_dir": "/tmp/aipi_validation/aipi_preflight_20270102T062953Z_8732f287",
+  "execution_mode": "read_only",
+  "hardware_verdict": "CPU_ONLY_VERIFIED_NO_GPU",
+  "honesty_statement": "First-run preflight only; backend tests, inference checks, and GPU benchmarks were NOT executed. Explicit user approval is required before full static validation.",
+  "overall_status": "FAILED",
+  "profile_name": "colab_cpu_py312",
+  "python_version": "3.12.3",
+  "recommendations": [],
+  "run_id": "aipi_preflight_20270102T062953Z_8732f287",
+  "schema_version": "1.0.0",
+  "stages": [
+    {
+      "completed_at": "2027-01-02T06:31:32.563757Z",
+      "details": {
+        "compatible_as_is": false,
+        "gpu_requirements": [
+          "vllm==0.7.3",
+          "nvidia-ml-py==12.560.30",
+          "psutil==6.1.1",
+          "httpx==0.28.1",
+          "pydantic==2.10.6"
+        ],
+        "install_executed": false,
+        "installed_versions": {
+          "alembic": null,
+          "fastapi": null,
+          "httpx": "0.29.0",
+          "nvidia-ml-py": null,
+          "psutil": null,
+          "pydantic": "2.14.4",
+          "pydantic-settings": null,
+          "pytest": null,
+          "ruff": null,
+          "sqlalchemy": null,
+          "uvicorn": null,
+          "vllm": null
+        },
+        "missing_core_packages": [
+          "fastapi>=0.115.0,<1.0.0",
+          "uvicorn[standard]>=0.32.0,<1.0.0",
+          "pydantic-settings>=2.6.0,<3.0.0",
+          "sqlalchemy>=2.0.35,<3.0.0",
+          "alembic>=1.14.0,<2.0.0",
+          "pytest>=8.3.0,<9.0.0",
+          "ruff>=0.8.0,<1.0.0"
+        ],
+        "missing_gpu_packages": [
+          "vllm==0.7.3",
+          "nvidia-ml-py==12.560.30",
+          "psutil==6.1.1"
+        ],
+        "proposed_install_commands": [
+          "python3.12 -m pip install -e \"/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup/backend[dev]\""
+        ],
+        "pyproject_dependencies": [
+          "fastapi>=0.115.0,<1.0.0",
+          "uvicorn[standard]>=0.32.0,<1.0.0",
+          "pydantic>=2.9.0,<3.0.0",
+          "pydantic-settings>=2.6.0,<3.0.0",
+          "sqlalchemy>=2.0.35,<3.0.0",
+          "alembic>=1.14.0,<2.0.0",
+          "httpx>=0.27.0,<1.0.0",
+          "pytest>=8.3.0,<9.0.0",
+          "ruff>=0.8.0,<1.0.0"
+        ],
+        "requires_user_approval": true
+      },
+      "duration_s": 0.01,
+      "errors": [],
+      "evidence_ids": [
+        "preflight-dependency-inspection"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "bootstrap",
+      "started_at": "2027-01-02T06:29:53.695648Z",
+      "status": "NEEDS_REVIEW",
+      "summary": "First-run preflight dependency inspection complete (no installs performed).",
+      "warnings": [
+        "Missing dependencies require explicit user approval before installation."
+      ]
+    },
+    {
+      "completed_at": "2027-01-02T06:31:25.423376Z",
+      "details": {
+        "core_packages": {
+          "alembic": null,
+          "fastapi": null,
+          "httpx": "0.29.0",
+          "pydantic": "2.14.4",
+          "pydantic-settings": null,
+          "pytest": null,
+          "ruff": null,
+          "sqlalchemy": null,
+          "uvicorn": null
+        },
+        "database_readiness": {
+          "current_revision": "0005_experimentation_and_quality",
+          "database_present": true,
+          "expected_heads": [
+            "0005_experimentation_and_quality"
+          ],
+          "expected_table_count": 11,
+          "issues": [],
+          "missing_tables": [],
+          "present_table_count": 11,
+          "provenance": "MEASURED",
+          "schema_at_head": true,
+          "status": "READY"
+        },
+        "drive_mount_required": true,
+        "drive_mounted": true,
+        "gpu_packages": {
+          "nvidia-ml-py": null,
+          "psutil": null,
+          "torch": null,
+          "vllm": null
+        },
+        "missing_markers": [],
+        "python_compatible": true,
+        "python_version": "3.12.3",
+        "required_python_major_minor": [
+          3,
+          12
+        ],
+        "target_file_count": 235,
+        "target_project_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+        "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+        "target_valid": true
+      },
+      "duration_s": 7.989,
+      "errors": [
+        "Missing required core backend packages: ['alembic', 'fastapi', 'pydantic-settings', 'pytest', 'ruff', 'sqlalchemy', 'uvicorn']"
+      ],
+      "evidence_ids": [
+        "env-host-snapshot",
+        "env-validation-summary"
+      ],
+      "provenance": "MEASURED",
+      "stage_id": "environment",
+      "started_at": "2027-01-02T06:31:17.434330Z",
+      "status": "FAILED",
+      "summary": "Environment validation failed (1 error(s)).",
+      "warnings": [
+        "Optional GPU packages not installed in CPU profile: ['nvidia-ml-py', 'psutil', 'torch', 'vllm']"
+      ]
+    }
+  ],
+  "started_at": "2027-01-02T06:29:53.695648Z",
+  "target_integrity": {
+    "added_files": [],
+    "digest_algorithm": "sha256",
+    "files_checked": 235,
+    "modified_files": [],
+    "post_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "pre_run_digest": "2c3892e1a7f9f696e9136024dcc56c292123e43716396f49773869714d26489c",
+    "removed_files": [],
+    "skipped_symlinks": [],
+    "target_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+    "unchanged": true
+  },
+  "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup"
+}

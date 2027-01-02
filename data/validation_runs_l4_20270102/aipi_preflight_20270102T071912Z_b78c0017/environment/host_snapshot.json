@@ -1,0 +1,70 @@
+{
+  "captured_at": "2027-01-02T07:21:57.491227+00:00",
+  "cost_context": {
+    "gpu_instance_type": null,
+    "hourly_price_usd": null,
+    "provenance": "UNAVAILABLE",
+    "provider": null
+  },
+  "cuda": {
+    "nvcc_available": true,
+    "nvcc_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "nvidia_smi_available": true,
+    "nvidia_smi_summary": "580.82.07, NVIDIA L4, GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778, 23034 MiB",
+    "provenance": "MEASURED",
+    "torch_cuda_version": "12.4"
+  },
+  "gpu_nvml": {
+    "available": true,
+    "device_count": 1,
+    "devices": [
+      {
+        "compute_capability": "8.9",
+        "gpu_model": "NVIDIA L4",
+        "gpu_uuid": "GPU-4081f7b8-e0b2-d476-a7b5-b1dc8adb7778",
+        "index": 0,
+        "vram_total_bytes": 24152899584,
+        "vram_total_gb": 22.494,
+        "vram_used_bytes": 493748224
+      }
+    ],
+    "driver_version": "580.82.07",
+    "provenance": "MEASURED"
+  },
+  "host": {
+    "cpu_count_logical": 12,
+    "cpu_model": "x86_64",
+    "hostname": "8a44ca458be9",
+    "machine": "x86_64",
+    "os": "Linux",
+    "os_release": "6.6.159+",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+  },
+  "memory_ram": {
+    "available_bytes": 54516977664,
+    "provenance": "MEASURED",
+    "total_bytes": 56863293440,
+    "total_gb": 52.958
+  },
+  "profilers": {
+    "dcgm_available": false,
+    "dcgm_version": null,
+    "nsight_compute_available": true,
+    "nsight_compute_version": "NVIDIA (R) Nsight Compute Command Line Profiler\nCopyright (c) 2018-2025 NVIDIA Corporation\nVersion 2025.3.1.0 (build 36398880) (public-release)",
+    "nsight_systems_available": true,
+    "nsight_systems_version": "NVIDIA Nsight Systems version 2025.3.1.0"
+  },
+  "software": {
+    "psutil_version": "6.1.1",
+    "pynvml_version": "installed",
+    "python_version": "3.12.3",
+    "pytorch_version": "2.5.1+cu124",
+    "vllm_version": "0.7.3"
+  },
+  "storage": {
+    "free_gb": 216.438,
+    "path": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+    "provenance": "MEASURED",
+    "total_gb": 235.676
+  }
+}
