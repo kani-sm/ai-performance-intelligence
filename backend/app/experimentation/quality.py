@@ -412,6 +412,8 @@ def compare_quality_evaluations(
         return {
             "quality_status": QualityStatus.UNVERIFIED.value,
             "gate_decision": QualityGateDecision.QUALITY_UNVERIFIED.value,
+            "baseline_provenance": baseline_eval.provenance,
+            "candidate_provenance": candidate_eval.provenance,
             "violations": ["Quality evaluation provenance is UNAVAILABLE."],
             "warnings": warnings,
             "paired_sample_count": n_paired,
@@ -481,6 +483,8 @@ def compare_quality_evaluations(
     return {
         "quality_status": q_status,
         "gate_decision": decision,
+        "baseline_provenance": baseline_eval.provenance,
+        "candidate_provenance": candidate_eval.provenance,
         "violations": violations,
         "warnings": warnings,
         "paired_sample_count": n_paired,

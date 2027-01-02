@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +27,8 @@ from app.data.models import BenchmarkRun, MetricSample
 
 MIN_INDEPENDENT_REPETITIONS = 3
 DEFAULT_NOISY_CV_THRESHOLD = 0.15
+DEFAULT_ALIAS_REL_TOL = 1e-3  # 0.1% relative agreement across competing metric aliases
+DEFAULT_ALIAS_ABS_TOL = 1e-6  # Absolute tolerance near zero (canonical units)
 
 # Two-sided 95% Student's t critical values by df = n - 1.
 _T95_TABLE: dict[int, float] = {
@@ -48,11 +51,22 @@ _Z95 = 1.959964
 DirectionPreference = Literal["lower_is_better", "higher_is_better", "neutral"]
 
 
+class MetricSourceSpec(BaseModel):
+    """Expected metric identifier, accepted unit strings, and exact conversion scale."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    metric_name: str
+    expected_units: tuple[str, ...]
+    scale_to_canonical: float = 1.0
+
+
 class MetricSpecDef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     canonical_key: str
     candidate_metric_names: tuple[str, ...]
+    candidate_sources: tuple[MetricSourceSpec, ...] = ()
     unit: str
     aggregation: Literal["mean", "max", "last"] = "mean"
     preference: DirectionPreference
@@ -61,55 +75,143 @@ class MetricSpecDef(BaseModel):
 COMPARED_METRICS: tuple[MetricSpecDef, ...] = (
     MetricSpecDef(
         canonical_key="ttft_ms",
-        candidate_metric_names=("client_ttft_mean_ms", "ttft_mean_ms"),
+        candidate_metric_names=("ttft_ms.mean", "client_ttft_mean_ms", "ttft_mean_ms"),
+        candidate_sources=(
+            MetricSourceSpec(metric_name="ttft_ms.mean", expected_units=("ms",)),
+            MetricSourceSpec(metric_name="client_ttft_mean_ms", expected_units=("ms",)),
+            MetricSourceSpec(metric_name="ttft_mean_ms", expected_units=("ms",)),
+        ),
         unit="ms",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="tpot_ms",
-        candidate_metric_names=("client_tpot_mean_ms", "tpot_mean_ms"),
+        candidate_metric_names=("tpot_ms.mean", "client_tpot_mean_ms", "tpot_mean_ms"),
+        candidate_sources=(
+            MetricSourceSpec(metric_name="tpot_ms.mean", expected_units=("ms",)),
+            MetricSourceSpec(metric_name="client_tpot_mean_ms", expected_units=("ms",)),
+            MetricSourceSpec(metric_name="tpot_mean_ms", expected_units=("ms",)),
+        ),
         unit="ms",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="e2e_latency_mean_s",
-        candidate_metric_names=("request_latency_seconds.mean", "e2e_latency_mean_s"),
+        candidate_metric_names=(
+            "e2e_latency_ms.mean",
+            "request_latency_seconds.mean",
+            "e2e_latency_mean_s",
+        ),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="e2e_latency_ms.mean",
+                expected_units=("ms",),
+                scale_to_canonical=1e-3,
+            ),
+            MetricSourceSpec(
+                metric_name="request_latency_seconds.mean", expected_units=("seconds",)
+            ),
+            MetricSourceSpec(metric_name="e2e_latency_mean_s", expected_units=("seconds",)),
+        ),
         unit="seconds",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="e2e_latency_p50_s",
-        candidate_metric_names=("request_latency_seconds.p50", "e2e_latency_p50_s"),
+        candidate_metric_names=(
+            "e2e_latency_ms.p50",
+            "request_latency_seconds.p50",
+            "e2e_latency_p50_s",
+        ),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="e2e_latency_ms.p50",
+                expected_units=("ms",),
+                scale_to_canonical=1e-3,
+            ),
+            MetricSourceSpec(
+                metric_name="request_latency_seconds.p50", expected_units=("seconds",)
+            ),
+            MetricSourceSpec(metric_name="e2e_latency_p50_s", expected_units=("seconds",)),
+        ),
         unit="seconds",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="e2e_latency_p95_s",
-        candidate_metric_names=("request_latency_seconds.p95", "e2e_latency_p95_s"),
+        candidate_metric_names=(
+            "e2e_latency_ms.p95",
+            "request_latency_seconds.p95",
+            "e2e_latency_p95_s",
+        ),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="e2e_latency_ms.p95",
+                expected_units=("ms",),
+                scale_to_canonical=1e-3,
+            ),
+            MetricSourceSpec(
+                metric_name="request_latency_seconds.p95", expected_units=("seconds",)
+            ),
+            MetricSourceSpec(metric_name="e2e_latency_p95_s", expected_units=("seconds",)),
+        ),
         unit="seconds",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="e2e_latency_p99_s",
-        candidate_metric_names=("request_latency_seconds.p99", "e2e_latency_p99_s"),
+        candidate_metric_names=(
+            "e2e_latency_ms.p99",
+            "request_latency_seconds.p99",
+            "e2e_latency_p99_s",
+        ),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="e2e_latency_ms.p99",
+                expected_units=("ms",),
+                scale_to_canonical=1e-3,
+            ),
+            MetricSourceSpec(
+                metric_name="request_latency_seconds.p99", expected_units=("seconds",)
+            ),
+            MetricSourceSpec(metric_name="e2e_latency_p99_s", expected_units=("seconds",)),
+        ),
         unit="seconds",
         preference="lower_is_better",
     ),
     MetricSpecDef(
         canonical_key="requests_per_sec",
         candidate_metric_names=("requests_per_sec", "throughput_rps"),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="requests_per_sec", expected_units=("requests/s", "req/s")
+            ),
+            MetricSourceSpec(metric_name="throughput_rps", expected_units=("requests/s", "req/s")),
+        ),
         unit="requests/s",
         preference="higher_is_better",
     ),
     MetricSpecDef(
         canonical_key="output_tokens_per_sec",
         candidate_metric_names=("output_tokens_per_sec",),
+        candidate_sources=(
+            MetricSourceSpec(metric_name="output_tokens_per_sec", expected_units=("tokens/s",)),
+        ),
         unit="tokens/s",
         preference="higher_is_better",
     ),
     MetricSpecDef(
         canonical_key="vram_used_mib",
-        candidate_metric_names=("gpu_vram_used_mib", "vram_used_mib"),
+        candidate_metric_names=("gpu_vram_used_bytes", "gpu_vram_used_mib", "vram_used_mib"),
+        candidate_sources=(
+            MetricSourceSpec(
+                metric_name="gpu_vram_used_bytes",
+                expected_units=("bytes",),
+                scale_to_canonical=1.0 / (1024.0 * 1024.0),
+            ),
+            MetricSourceSpec(metric_name="gpu_vram_used_mib", expected_units=("MiB",)),
+            MetricSourceSpec(metric_name="vram_used_mib", expected_units=("MiB",)),
+        ),
         unit="MiB",
         aggregation="max",
         preference="lower_is_better",
@@ -117,6 +219,9 @@ COMPARED_METRICS: tuple[MetricSpecDef, ...] = (
     MetricSpecDef(
         canonical_key="gpu_sm_utilization_pct",
         candidate_metric_names=("gpu_sm_utilization_pct",),
+        candidate_sources=(
+            MetricSourceSpec(metric_name="gpu_sm_utilization_pct", expected_units=("%",)),
+        ),
         unit="%",
         aggregation="mean",
         preference="neutral",
@@ -125,6 +230,9 @@ COMPARED_METRICS: tuple[MetricSpecDef, ...] = (
         canonical_key="achieved_dram_bandwidth_gbps",
         # Explicitly exclude NVML memory-controller utilization and DCGM DRAM_ACTIVE.
         candidate_metric_names=("dram_bandwidth_achieved_gbps",),
+        candidate_sources=(
+            MetricSourceSpec(metric_name="dram_bandwidth_achieved_gbps", expected_units=("GB/s",)),
+        ),
         unit="GB/s",
         aggregation="mean",
         preference="neutral",
@@ -132,6 +240,7 @@ COMPARED_METRICS: tuple[MetricSpecDef, ...] = (
     MetricSpecDef(
         canonical_key="gpu_power_watts",
         candidate_metric_names=("gpu_power_watts",),
+        candidate_sources=(MetricSourceSpec(metric_name="gpu_power_watts", expected_units=("W",)),),
         unit="W",
         aggregation="mean",
         preference="lower_is_better",
@@ -139,6 +248,7 @@ COMPARED_METRICS: tuple[MetricSpecDef, ...] = (
     MetricSpecDef(
         canonical_key="error_rate",
         candidate_metric_names=("error_rate",),
+        candidate_sources=(MetricSourceSpec(metric_name="error_rate", expected_units=("ratio",)),),
         unit="ratio",
         aggregation="mean",
         preference="lower_is_better",
@@ -158,37 +268,98 @@ def _t95(df: float) -> float:
     return _Z95
 
 
-def _extract_trial_value(
-    samples: Sequence[MetricSample], spec: MetricSpecDef
-) -> tuple[float | None, str]:
-    """Reduce one trial's matching MetricSamples to a single value + provenance."""
-    for name in spec.candidate_metric_names:
+@dataclass(frozen=True)
+class _ExtractedTrialValue:
+    """Internal per-trial extraction result tracking alias agreement and ambiguity."""
+
+    value: float | None
+    provenance: str
+    ambiguous: bool = False
+    alias_values: dict[str, float] = field(default_factory=dict)
+
+
+def _extract_trial_observation(
+    samples: Sequence[MetricSample],
+    spec: MetricSpecDef,
+    *,
+    alias_rel_tol: float = DEFAULT_ALIAS_REL_TOL,
+    alias_abs_tol: float = DEFAULT_ALIAS_ABS_TOL,
+) -> _ExtractedTrialValue:
+    """Reduce one trial's matching, unit-verified MetricSamples across all aliases safely.
+
+    Rules:
+    - Multiple time-series samples of the SAME metric name are aggregated normally.
+    - Samples with mismatched units are ignored (never mis-scaled).
+    - If multiple valid aliases match and agree within ``(alias_rel_tol, alias_abs_tol)``,
+      the converted value is returned with conservative fail-closed provenance across all
+      contributing aliases.
+    - If multiple valid aliases disagree beyond tolerance, returns ``UNAVAILABLE`` with
+      ``ambiguous=True`` rather than silently choosing the first alias.
+    """
+    sources = spec.candidate_sources or tuple(
+        MetricSourceSpec(metric_name=name, expected_units=(spec.unit,), scale_to_canonical=1.0)
+        for name in spec.candidate_metric_names
+    )
+    matched_values: dict[str, float] = {}
+    matched_provs: list[str] = []
+
+    for src in sources:
         valid = [
             s
             for s in samples
-            if s.metric_name == name
+            if s.metric_name == src.metric_name
+            and s.unit in src.expected_units
             and s.provenance != ProvenanceTag.UNAVAILABLE.value
             and s.value is not None
             and math.isfinite(s.value)
         ]
-        if valid:
-            vals = [float(s.value) for s in valid if s.value is not None]
-            if spec.aggregation == "max":
-                agg = max(vals)
-            elif spec.aggregation == "last":
-                ordered = sorted(valid, key=lambda s: (s.timestamp, s.id))
-                agg = float(ordered[-1].value) if ordered[-1].value is not None else vals[-1]
-            else:
-                agg = statistics.fmean(vals)
-            provs = {s.provenance for s in valid}
-            if ProvenanceTag.SIMULATED.value in provs:
-                prov = ProvenanceTag.SIMULATED.value
-            elif ProvenanceTag.MEASURED.value in provs:
-                prov = ProvenanceTag.MEASURED.value
-            else:
-                prov = next(iter(sorted(provs)))
-            return agg, prov
-    return None, ProvenanceTag.UNAVAILABLE.value
+        if not valid:
+            continue
+        vals = [float(s.value) * src.scale_to_canonical for s in valid if s.value is not None]
+        if spec.aggregation == "max":
+            agg = max(vals)
+        elif spec.aggregation == "last":
+            ordered = sorted(valid, key=lambda s: (s.timestamp, s.id))
+            agg = (
+                float(ordered[-1].value) * src.scale_to_canonical
+                if ordered[-1].value is not None
+                else vals[-1]
+            )
+        else:
+            agg = statistics.fmean(vals)
+        matched_values[src.metric_name] = agg
+        matched_provs.extend(s.provenance for s in valid)
+
+    if not matched_values:
+        return _ExtractedTrialValue(value=None, provenance=ProvenanceTag.UNAVAILABLE.value)
+
+    values_list = list(matched_values.values())
+    ref_val = values_list[0]
+    if len(values_list) >= 2 and any(
+        not math.isclose(v, ref_val, rel_tol=alias_rel_tol, abs_tol=alias_abs_tol)
+        for v in values_list[1:]
+    ):
+        return _ExtractedTrialValue(
+            value=None,
+            provenance=ProvenanceTag.UNAVAILABLE.value,
+            ambiguous=True,
+            alias_values={k: round(v, 6) for k, v in matched_values.items()},
+        )
+
+    return _ExtractedTrialValue(
+        value=ref_val,
+        provenance=_dominant_provenance(matched_provs),
+        ambiguous=False,
+        alias_values={k: round(v, 6) for k, v in matched_values.items()},
+    )
+
+
+def _extract_trial_value(
+    samples: Sequence[MetricSample], spec: MetricSpecDef
+) -> tuple[float | None, str]:
+    """Backward-compatible wrapper returning ``(value, provenance)``."""
+    obs = _extract_trial_observation(samples, spec)
+    return obs.value, obs.provenance
 
 
 def _mean_ci95(values: Sequence[float]) -> tuple[float | None, float | None, list[float] | None]:
@@ -226,15 +397,35 @@ def _ci_overlaps(ci_a: list[float] | None, ci_b: list[float] | None) -> bool | N
     return max(ci_a[0], ci_b[0]) <= min(ci_a[1], ci_b[1])
 
 
+_VALID_PROVENANCE_TAGS = frozenset(tag.value for tag in ProvenanceTag)
+
+
 def _dominant_provenance(tags: Sequence[str]) -> str:
+    """Fail-closed provenance aggregation preserving valid known tags.
+
+    Rules:
+    - Any unknown, empty, or non-string tag immediately fails closed to ``UNAVAILABLE``
+      so invalid provenance can never be masked by ``MEASURED`` or break persistence.
+    - Returns ``MEASURED`` only when every non-``UNAVAILABLE`` tag is exactly ``MEASURED``.
+    - Preserves precedence for valid weaker tags: ``SIMULATED`` > ``ESTIMATED`` > ``THEORETICAL``.
+    - Returns ``UNAVAILABLE`` when empty or containing only ``UNAVAILABLE`` tags.
+    """
+    for tag in tags:
+        if not isinstance(tag, str) or tag not in _VALID_PROVENANCE_TAGS:
+            return ProvenanceTag.UNAVAILABLE.value
     tag_set = {t for t in tags if t != ProvenanceTag.UNAVAILABLE.value}
     if not tag_set:
         return ProvenanceTag.UNAVAILABLE.value
-    if ProvenanceTag.SIMULATED.value in tag_set:
-        return ProvenanceTag.SIMULATED.value
-    if ProvenanceTag.MEASURED.value in tag_set:
+    if tag_set == {ProvenanceTag.MEASURED.value}:
         return ProvenanceTag.MEASURED.value
-    return next(iter(sorted(tag_set)))
+    for weaker in (
+        ProvenanceTag.SIMULATED.value,
+        ProvenanceTag.ESTIMATED.value,
+        ProvenanceTag.THEORETICAL.value,
+    ):
+        if weaker in tag_set:
+            return weaker
+    return ProvenanceTag.UNAVAILABLE.value
 
 
 def compare_metric_distributions(
@@ -366,6 +557,7 @@ def compare_benchmark_runs(
     metrics_out: dict[str, dict[str, Any]] = {}
     all_provs: list[str] = []
     warnings: list[str] = []
+    ambiguous_metrics: list[str] = []
 
     if len(baseline_run_ids) < MIN_INDEPENDENT_REPETITIONS or (
         len(candidate_run_ids) < MIN_INDEPENDENT_REPETITIONS
@@ -379,27 +571,47 @@ def compare_benchmark_runs(
     for spec in COMPARED_METRICS:
         b_vals: list[float] = []
         b_provs: list[str] = []
-        for samples in base_samples_by_run.values():
-            val, prov = _extract_trial_value(samples, spec)
-            if val is not None:
-                b_vals.append(val)
-                b_provs.append(prov)
+        ambiguous_trials: list[dict[str, Any]] = []
+        for rid, samples in base_samples_by_run.items():
+            obs = _extract_trial_observation(samples, spec)
+            if obs.ambiguous:
+                ambiguous_trials.append(
+                    {"role": "baseline", "run_id": rid, "alias_values": obs.alias_values}
+                )
+            elif obs.value is not None:
+                b_vals.append(obs.value)
+                b_provs.append(obs.provenance)
         c_vals: list[float] = []
         c_provs: list[str] = []
-        for samples in cand_samples_by_run.values():
-            val, prov = _extract_trial_value(samples, spec)
-            if val is not None:
-                c_vals.append(val)
-                c_provs.append(prov)
+        for rid, samples in cand_samples_by_run.items():
+            obs = _extract_trial_observation(samples, spec)
+            if obs.ambiguous:
+                ambiguous_trials.append(
+                    {"role": "candidate", "run_id": rid, "alias_values": obs.alias_values}
+                )
+            elif obs.value is not None:
+                c_vals.append(obs.value)
+                c_provs.append(obs.provenance)
 
-        result = compare_metric_distributions(
-            spec,
-            b_vals,
-            c_vals,
-            b_provs,
-            c_provs,
-            noisy_cv_threshold=noisy_cv_threshold,
-        )
+        if ambiguous_trials:
+            ambiguous_metrics.append(spec.canonical_key)
+            result = compare_metric_distributions(spec, [], [], [], [])
+            result["ambiguous"] = True
+            result["ambiguous_trials"] = ambiguous_trials
+            warnings.append(
+                f"Ambiguous conflicting aliases detected for '{spec.canonical_key}' "
+                f"(tolerance rel={DEFAULT_ALIAS_REL_TOL}, abs={DEFAULT_ALIAS_ABS_TOL}); "
+                "marked UNAVAILABLE."
+            )
+        else:
+            result = compare_metric_distributions(
+                spec,
+                b_vals,
+                c_vals,
+                b_provs,
+                c_provs,
+                noisy_cv_threshold=noisy_cv_threshold,
+            )
         metrics_out[spec.canonical_key] = result
         all_provs.append(result["provenance"])
 
@@ -410,13 +622,16 @@ def compare_benchmark_runs(
         "tpot_ms",
         "e2e_latency_mean_s",
     )
+    primary_ambiguous = [k for k in primary_keys if k in ambiguous_metrics]
     primary_directions = [
         metrics_out[k]["direction"]
         for k in primary_keys
         if metrics_out[k]["direction"] != "unavailable"
     ]
 
-    if "regressed" in primary_directions and "improved" not in primary_directions:
+    if primary_ambiguous:
+        perf_summary = "INCONCLUSIVE"
+    elif "regressed" in primary_directions and "improved" not in primary_directions:
         perf_summary = "REGRESSED"
     elif "regressed" in primary_directions and "improved" in primary_directions:
         perf_summary = "MIXED_TRADEOFF"
@@ -449,6 +664,7 @@ def compare_benchmark_runs(
         ),
         "performance_summary": perf_summary,
         "provenance": _dominant_provenance(all_provs),
+        "ambiguous_metrics": sorted(ambiguous_metrics),
         "metrics": metrics_out,
         "warnings": warnings,
     }

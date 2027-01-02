@@ -186,3 +186,58 @@ def test_plan_mode_runtime_context_separates_historical_from_runtime() -> None:
     )
     assert plan_unver["runtime_validation_status"] == "UNVERIFIED"
     assert plan_unver["export_artifact"]["candidate_launch_command"] is None
+
+
+def test_cli_run_f_argument_and_inline_json_validation(tmp_path: Path) -> None:
+    import json
+
+    mod = _load_script_module()
+    # --runtime-context-json expects inline JSON, NOT a file path.
+    parsed_plan = mod.parse_args(
+        [
+            "plan",
+            "--finding-id",
+            "f-123",
+            "--candidate-delta-json",
+            '{"max-num-seqs":64}',
+            "--runtime-context-json",
+            '{"vllm_version":"0.7.3","gpu_model":"NVIDIA L4"}',
+        ]
+    )
+    ctx = json.loads(parsed_plan.runtime_context_json)
+    assert ctx["vllm_version"] == "0.7.3"
+    with pytest.raises(json.JSONDecodeError):
+        json.loads("/tmp/aipi_l4_meta/runtime_context.json")
+
+    # Sequential mode requires isolated --database-url and distinct --candidate-url.
+    seq_args = mod.parse_args(
+        [
+            "run",
+            "--execution-mode",
+            "sequential",
+            "--baseline-url",
+            "http://127.0.0.1:8000",
+            "--candidate-url",
+            "http://127.0.0.1:8001",
+            "--baseline-launch-command",
+            "vllm serve m --max-num-seqs 128",
+            "--candidate-launch-command",
+            "vllm serve m --max-num-seqs 64",
+            "--model-name",
+            "m",
+            "--confirm-colocation",
+            "--i-confirm-managed-lifecycle",
+        ]
+    )
+    with pytest.raises(ValueError, match="database-url"):
+        mod.validate_run_mode_safety(seq_args)
+
+    with pytest.raises(ValueError, match="distinct"):
+        mod.execute_sequential_experiment(
+            baseline_launch_command="vllm serve m --max-num-seqs 128",
+            candidate_launch_command="vllm serve m --max-num-seqs 64",
+            baseline_url="http://127.0.0.1:8000",
+            candidate_url="http://127.0.0.1:8000",
+            model_name="m",
+            database_url=f"sqlite:///{(tmp_path / 'iso.db').as_posix()}",
+        )

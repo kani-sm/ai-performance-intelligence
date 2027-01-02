@@ -150,12 +150,44 @@ def _decide_outcome(
         failure_reasons.extend(quality_comparison.get("violations", []))
         return OptimizationDecision.INCONCLUSIVE, QualityStatus.INCONCLUSIVE, failure_reasons
 
-    # Quality gate passed (VERIFIED) — now evaluate statistical performance.
+    # Measured-only provenance invariant for OPTIMIZATION_ACCEPTED:
+    # Degraded quality still triggers QUALITY_REJECTED above; non-MEASURED quality cannot
+    # mark quality VERIFIED or support OPTIMIZATION_ACCEPTED.
+    base_q_prov = quality_comparison.get("baseline_provenance")
+    cand_q_prov = quality_comparison.get("candidate_provenance")
+    if base_q_prov != ProvenanceTag.MEASURED.value or cand_q_prov != ProvenanceTag.MEASURED.value:
+        failure_reasons.append(
+            "Non-MEASURED quality evaluation provenance cannot support OPTIMIZATION_ACCEPTED "
+            f"(baseline_quality={base_q_prov}, candidate_quality={cand_q_prov})."
+        )
+        return OptimizationDecision.QUALITY_UNVERIFIED, QualityStatus.UNVERIFIED, failure_reasons
+
+    # Quality gate passed (MEASURED + VERIFIED) — now evaluate statistical performance.
     if perf_summary == "REGRESSED":
         failure_reasons.append("Candidate performance regressed on primary metrics.")
         return OptimizationDecision.PERFORMANCE_REGRESSED, QualityStatus.VERIFIED, failure_reasons
 
     if perf_summary == "IMPROVED" and stat_comparison.get("min_repetitions_met", False):
+        ambiguous_metrics = list(stat_comparison.get("ambiguous_metrics") or [])
+        if ambiguous_metrics:
+            failure_reasons.append(
+                "Ambiguous conflicting metric aliases cannot support OPTIMIZATION_ACCEPTED: "
+                f"{', '.join(sorted(str(m) for m in ambiguous_metrics))}."
+            )
+            return OptimizationDecision.INCONCLUSIVE, QualityStatus.VERIFIED, failure_reasons
+        stat_prov = stat_comparison.get("provenance")
+        non_measured_metrics = {
+            k: v.get("provenance")
+            for k, v in (stat_comparison.get("metrics") or {}).items()
+            if v.get("direction") != "unavailable"
+            and v.get("provenance") != ProvenanceTag.MEASURED.value
+        }
+        if stat_prov != ProvenanceTag.MEASURED.value or non_measured_metrics:
+            failure_reasons.append(
+                "Non-MEASURED benchmark provenance cannot support OPTIMIZATION_ACCEPTED "
+                f"(stat_comparison={stat_prov}, non_measured_metrics={non_measured_metrics})."
+            )
+            return OptimizationDecision.INCONCLUSIVE, QualityStatus.VERIFIED, failure_reasons
         return OptimizationDecision.OPTIMIZATION_ACCEPTED, QualityStatus.VERIFIED, []
 
     if perf_summary == "NEUTRAL":
