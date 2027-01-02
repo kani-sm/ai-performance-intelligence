@@ -108,6 +108,30 @@ Summarized from [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](file:///c:/ai-performance-
 
 ---
 
+### 2027-01-02 — Colab L4 L5/L6 Experiments (`colab_l4_l5_l6_20270102T115635Z`, Uncommitted Docs)
+
+- **Drive folder:** `/content/drive/MyDrive/AIPI/validation_runs/colab_l4_l5_l6_20270102T115635Z/` (`G:\My Drive\AIPI\validation_runs\colab_l4_l5_l6_20270102T115635Z\`).
+- **Experiment 1 — Run C `ncu-parse` (`run_c_ncu.csv`):** **`5/5` `MEASURED` samples parsed** (`238.594`, `244.185`, `241.698`, `243.274`, `241.955 GB/s`, `unit=GB/s`). Saved to `run_c_parsed.json`.
+- **Experiment 2 — L4 (`SM 8.9`, `ncu 2025.3.1.0`) Compute & Tensor Core Counter Discovery:** **`56` matching metrics verified** in `l4_ncu_compute_metrics.txt`, including non-deprecated `_v2` Tensor Core counters (`sm__pipe_tensor_cycles_active_v2`, `sm__pipe_tensor_op_hmma_cycles_active_v2`, `sm__inst_executed_pipe_tensor_v2`, `sm__inst_executed_pipe_tensor_op_hmma_v2`), FMA cycle counters (`sm__pipe_fma{,heavy,lite}_cycles_active`), and SASS FP thread-instruction counters (`smsp__sass_thread_inst_executed_op_{dfma,fadd,ffma,fmul}_pred_on`).
+- **Experiment 3 — Run B Tightened KV-Pressure Attempt (`--gpu-memory-utilization 0.18 --swap-space 0 --max-num-seqs 64`, `c=64, P=2048, O=512`, BF16):**
+  - Saved validated trace archive: `l4_run_b_preempt_pos.json` (cleanly shut down vLLM PID `4814` after capture).
+  - Observed: **`kv_max = 0.9900306748466258` (`99.00%`)**, **`preemption_delta = 0.0`**. Confirms vLLM `0.7.3` on `Qwen2.5-1.5B-Instruct` continues throttling admission at `99%` KV rather than evicting running sequences under this config. Rule A positive preemption path (`preemption_delta > 0`) remains open for a higher KV-per-token model or larger load.
+
+### 2027-01-02 — Colab L4 P3/P4/P5 Verified on Linux Python `3.12.3` (`ed61454`, Uncommitted Docs)
+
+- **Drive folder:** `/content/drive/MyDrive/AIPI/validation_runs/colab_l4_p4_p5_20270102T115042Z/` (`G:\My Drive\AIPI\validation_runs\colab_l4_p4_p5_20270102T115042Z\`).
+- **Environment:** Linux, **Python `3.12.3`**, `pytest 8.4.2`, **`vllm==0.7.3`** (`/content/aipi-gpu312/lib/python3.12/site-packages/vllm/__init__.py`). Created with `uv venv --python 3.12 --seed` because Colab's default `python3` is `3.13` and lacks `ensurepip`.
+- **Ruff (`backend scripts validation_agent`):** `All checks passed!`; **`135 files already formatted`**.
+- **Backend pytest (Python `3.12.3`):** **`141 passed, 4 skipped in 44.18s`** (`0` failed; 4 skips are local-DB-only tests referencing `backend/ai_perf_intel.db`, which is not committed to Git).
+- **`validation_agent` pytest (Python `3.12.3`):** **`106 passed in 2.19s`** (`0` failed, `0` skipped).
+- **Real L4 Run E regression (`eval-run-e` on `l4_run_e_negative_control.json`, `sqlite:///:memory:`):** `overall_status: NEGATIVE_CONTROL_PARTIAL_EVIDENCE` (exit code `1` expected). Across **3/3** repetitions: **`detected_count: 0`**, `invalid_count: 0`, `missing_rules: []`, `healthy_count: 6`, `insufficient_count: 3` (`RULE_CAPACITY_RELATED_SCHEDULER_QUEUING`, `RULE_C_MEMORY_BANDWIDTH_BOUND_DECODE`, `RULE_GPU_COMPUTE_SATURATION`).
+- **Stage 0A (`vllm==0.7.3` read-only source inspection):** Saved to `stage_0a_vllm_073_inspection.txt`. Confirmed:
+  - `engine/metrics.py`: `vllm:num_preemptions_total` (`counter`), `vllm:request_queue_time_seconds` (`histogram`), `vllm:time_in_queue_requests` (`histogram`).
+  - `v1/metrics/loggers.py`: V1 engine observes `vllm:request_queue_time_seconds` from `iteration_stats.queue_times_iter`.
+  - `sequence.py:810`: `self.metrics.time_in_queue = time - self.metrics.arrival_time`.
+  - `core/scheduler.py`: tracks `self.num_cumulative_preemption` and `RECOMPUTE`/`SWAP` preemption modes.
+- **Note:** Read-only hash comparison confirmed `15/19` key files differ on the old Drive backup `working_project_from_backup` (preserved untouched as historical snapshot).
+
 ### 2027-01-02 — Run F Streaming Investigation & Recomputed L4 Outcome (`REGRESSED`, Uncommitted)
 
 - **Root cause verified directly against `G:\My Drive\AIPI\validation_runs\l4_live_run_f_20270102T103343Z\l4_run_f.db` (`?mode=ro`):**

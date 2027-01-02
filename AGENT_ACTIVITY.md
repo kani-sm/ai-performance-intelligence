@@ -4,6 +4,39 @@
 
 ---
 
+## Session Entry — `2027-01-02` (Colab L4 L5/L6 Experiments — `colab_l4_l5_l6_20270102T115635Z`)
+
+- **Agent ID / Role:** Primary Agent (Antigravity) + User (Colab L4 execution)
+- **Assigned Objective:** Execute next L5/L6 real-GPU experiments on live Colab NVIDIA L4 (`Run C ncu-parse`, `ncu --query-metrics` compute-counter discovery, and tightened `Run B` preemption attempt).
+- **Drive Evidence Folder:** `G:\My Drive\AIPI\validation_runs\colab_l4_l5_l6_20270102T115635Z\`
+- **Exact Results Observed:**
+  - **Run C `ncu-parse`:** `5/5` `MEASURED` samples (`238.594`, `244.185`, `241.698`, `243.274`, `241.955 GB/s`, `unit=GB/s`).
+  - **L4 NCU Compute Counter Discovery:** `56` metrics verified in `l4_ncu_compute_metrics.txt` (including non-deprecated `*_v2` Tensor Core counters and `smsp__sass_thread_inst_executed_op_*`).
+  - **Run B Tightened (`--gpu-memory-utilization 0.18 --swap-space 0 --max-num-seqs 64`, `c=64, P=2048, O=512`, BF16):** Validated archive saved (`l4_run_b_preempt_pos.json`); **`kv_max = 0.9900306748466258` (`99.00%`)**, **`preemption_delta = 0.0`**. vLLM PID `4814` cleanly stopped.
+- **Problems Encountered:** Initial Cell C used typo `--scenario run_b_kv_preemption`; fixed to `--scenario run_b_kv_cache_pressure`.
+- **Files Modified:** `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md` (uncommitted).
+- **Handover Status:** Complete. Ready for user approval to commit/push the updated docs (`P4/P5` + `L5/L6`).
+
+---
+
+## Session Entry — `2027-01-02` (Colab L4 P3/P4/P5 Verification on Python `3.12.3`)
+
+- **Agent ID / Role:** Primary Agent (Antigravity) + User (Colab L4 execution)
+- **Assigned Objective:** Verify pushed commit `ed61454` on Google Colab Linux Python `3.12.3` (`P3`, `P4`, `P5` / Stage 0A).
+- **Drive Evidence Folder:** `G:\My Drive\AIPI\validation_runs\colab_l4_p4_p5_20270102T115042Z\`
+- **Exact Results Observed (`Python 3.12.3`, `pytest 8.4.2`, `vllm==0.7.3`):**
+  - `ruff check backend scripts validation_agent` → **`All checks passed!`**
+  - `ruff format --check backend scripts validation_agent` → **`135 files already formatted`**
+  - `pytest backend/tests -ra` → **`141 passed, 4 skipped in 44.18s`** (`4` skips require local `backend/ai_perf_intel.db`)
+  - `pytest validation_agent/tests -ra` → **`106 passed in 2.19s`**
+  - `capture_real_gpu.py eval-run-e` (`sqlite:///:memory:`) → **`NEGATIVE_CONTROL_PARTIAL_EVIDENCE`** (`3/3` reps: `detected_count: 0`, `invalid_count: 0`, `healthy_count: 6`, `insufficient_count: 3`)
+  - Stage 0A (`stage_0a_vllm_073_inspection.txt`) → confirmed `vllm:request_queue_time_seconds`, `vllm:time_in_queue_requests`, `vllm:num_preemptions_total`, V1 `queue_times_iter`, and `sequence.py:810` `time_in_queue = time - arrival_time`.
+- **Problems Encountered:** Colab default `python3` was `3.13` without `ensurepip`; resolved by creating `/content/aipi-gpu312` via `uv venv --python 3.12 --seed`.
+- **Files Modified:** `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md` (uncommitted).
+- **Handover Status:** P0–P5 complete! Next remaining work is strictly **L5/L6 real-GPU experiments** (positive preemption Run B, L4 SM/Tensor Core compute-counter feasibility, Run C → `ncu_importer.py` → Rule C check in isolated SQLite, optional higher-rep Run F).
+
+---
+
 ## Session Entry — `2027-01-02` (Run F Streaming Investigation, Read-Only Recomputation & Regression Test)
 
 - **Agent ID / Role:** Primary Agent (Antigravity)
