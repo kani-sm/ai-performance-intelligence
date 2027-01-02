@@ -1,0 +1,39 @@
+{
+  "profile_name": "colab_gpu_py312",
+  "environment_type": "colab_gpu_py312",
+  "execution_mode": "read_only",
+  "required_python_major_minor": [3, 12],
+  "require_gpu": true,
+  "require_drive_mount": true,
+  "drive_mount_root": "/content/drive/MyDrive",
+  "agent_source": {
+    "mode": "isolated_clone",
+    "agent_root": "/content/aipi_validation_agent",
+    "source_reference": "validation_agent/"
+  },
+  "target_project_root": "/content/drive/MyDrive/AIPI/experiments/stage_2b_new_ncu_importer/working_project_from_backup",
+  "evidence_root": "/content/drive/MyDrive/AIPI/validation_runs",
+  "local_staging_root": "/tmp/aipi_validation",
+  "isolated_database_url": "sqlite:///:memory:",
+  "safety": {
+    "read_only_target": true,
+    "allow_dependency_install": false,
+    "allow_db_writes": false,
+    "allow_git_mutations": false,
+    "allow_active_gpu_execution": false,
+    "default_timeout_s": 180.0,
+    "max_timeout_s": 900.0,
+    "max_output_bytes": 1048576
+  },
+  "enabled_stages": [
+    "bootstrap",
+    "environment",
+    "backend_tests",
+    "gpu",
+    "inference",
+    "performance",
+    "evidence_manifest",
+    "triage",
+    "reporting"
+  ]
+}
