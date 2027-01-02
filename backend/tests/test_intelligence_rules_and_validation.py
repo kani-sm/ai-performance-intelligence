@@ -128,6 +128,16 @@ def test_rule_b_separates_client_and_server_queueing(db_session: Session) -> Non
     assert res.observed_values["server_queueing_detected"] is False
     assert res.observed_values["ttft_to_tpot_ratio"] == pytest.approx(8.0)
 
+    # Actual BenchmarkRunner-emitted names (ttft_ms.mean / tpot_ms.mean) also resolve.
+    run_br = _seed_run(db_session, "rule-b-br-names")
+    _add_sample(db_session, run_br.id, "client_queue_delay_ms.max", 30.0, "ms", t0)
+    _add_sample(db_session, run_br.id, "ttft_ms.mean", 100.0, "ms", t0)
+    _add_sample(db_session, run_br.id, "tpot_ms.mean", 20.0, "ms", t0)
+    db_session.commit()
+    res_br = evaluate_rule_b_queueing_saturation(db_session, run_br.id)
+    assert res_br.finding.status == FindingStatus.DETECTED
+    assert res_br.observed_values["ttft_to_tpot_ratio"] == pytest.approx(5.0)
+
 
 def test_rule_c_rejects_nvml_only_and_detects_with_profiler_counters(db_session: Session) -> None:
     t0 = datetime(2026, 12, 28, 0, 0, 0, tzinfo=UTC)

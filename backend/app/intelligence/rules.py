@@ -44,11 +44,13 @@ def _select_samples(
     metric_name: str,
     *,
     reason_filter: str | None = None,
+    expected_unit: str | None = None,
 ) -> list[MetricSample]:
     matches = [
         s
         for s in samples
         if s.metric_name == metric_name
+        and (expected_unit is None or s.unit == expected_unit)
         and s.provenance != ProvenanceTag.UNAVAILABLE.value
         and s.value is not None
         and math.isfinite(s.value)
@@ -59,6 +61,20 @@ def _select_samples(
     ]
     preferred = [s for s in matches if s.source in _PREFERRED_TS_SOURCES]
     return sorted(preferred if preferred else matches, key=lambda s: (s.timestamp, s.id))
+
+
+def _select_first_available(
+    samples: Sequence[MetricSample],
+    metric_names: Sequence[str],
+    *,
+    expected_unit: str | None = None,
+) -> list[MetricSample]:
+    """Return samples for the first matching canonical name preserving unit semantics."""
+    for name in metric_names:
+        found = _select_samples(samples, name, expected_unit=expected_unit)
+        if found:
+            return found
+    return []
 
 
 def _pick_ids(samples: Sequence[MetricSample]) -> list[str]:
@@ -300,8 +316,12 @@ def evaluate_rule_b_queueing_saturation(
         samples, "client_queue_delay_ms.mean"
     )
     dropped = _select_samples(samples, "dropped_rate")
-    ttft = _select_samples(samples, "client_ttft_mean_ms")
-    tpot = _select_samples(samples, "client_tpot_mean_ms")
+    ttft = _select_first_available(
+        samples, ("ttft_ms.mean", "client_ttft_mean_ms"), expected_unit="ms"
+    )
+    tpot = _select_first_available(
+        samples, ("tpot_ms.mean", "client_tpot_mean_ms"), expected_unit="ms"
+    )
 
     has_server_path = bool(wait_samples or cap_wait or def_wait)
     has_client_path = bool(client_q or dropped or run.target_arrival_rate_rps is not None)
@@ -310,9 +330,9 @@ def evaluate_rule_b_queueing_saturation(
     if not has_server_path and not has_client_path:
         missing.extend(["vllm_requests_waiting", "client_queue_delay_ms"])
     if not ttft:
-        missing.append("client_ttft_mean_ms")
+        missing.append("ttft_ms.mean|client_ttft_mean_ms")
     if not tpot:
-        missing.append("client_tpot_mean_ms")
+        missing.append("tpot_ms.mean|client_tpot_mean_ms")
 
     alternatives = [
         (
@@ -501,7 +521,28 @@ def evaluate_rule_c_memory_bandwidth_decode(
         raise ValueError(f"BenchmarkRun not found: {benchmark_id}")
     samples = session.query(MetricSample).filter_by(benchmark_id=benchmark_id).all()
 
-    achieved_bw = _select_samples(samples, "dram_bandwidth_achieved_gbps")
+    raw_achieved_bw = _select_samples(samples, "dram_bandwidth_achieved_gbps", expected_unit="GB/s")
+    # Isolate Rule C from raw per-kernel NCU parser records (even via alternate import paths).
+    achieved_bw = [
+        s
+        for s in raw_achieved_bw
+        if (
+            s.labels_json.get("record_role") == "canonical_aggregate"
+            if isinstance(s.labels_json, dict)
+            and (
+                s.source == "nsight_compute"
+                or "ncu_invocation_id" in s.labels_json
+                or "kernel_name" in s.labels_json
+                or s.labels_json.get("record_role") in {"per_kernel", "per_kernel_unavailable"}
+            )
+            else s.source != "nsight_compute"
+        )
+    ]
+    # Never average multiple canonical NCU replay rows as independent observations.
+    ncu_canonical_rows = [s for s in achieved_bw if s.source == "nsight_compute"]
+    ambiguous_multiple_ncu = len(ncu_canonical_rows) > 1
+    if ambiguous_multiple_ncu:
+        achieved_bw = []
     sm_util = _select_samples(samples, "gpu_sm_utilization_pct")
     dcgm_dram = _select_samples(samples, "gpu_dcgm_dram_active_ratio")
     nvml_mem = _select_samples(samples, "gpu_nvml_memory_controller_utilization_pct")
