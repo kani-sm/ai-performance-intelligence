@@ -157,7 +157,10 @@ def _match_canonical_rule(raw_name: str) -> tuple[str, str] | None:
         if match:
             suffix = match.group(1) if match.lastindex else None
             if suffix:
-                return f"{canonical_base}_{suffix}", unit
+                # Prometheus histogram _sum carries the base measurement unit;
+                # _count and cumulative _bucket entries are always observation counts.
+                suffix_unit = "count" if suffix in {"count", "bucket"} else unit
+                return f"{canonical_base}_{suffix}", suffix_unit
             return canonical_base, unit
     return None
 

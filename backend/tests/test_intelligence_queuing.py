@@ -191,3 +191,287 @@ def test_missing_required_signals_returns_insufficient_evidence(db_session: Sess
     assert finding.status == FindingStatus.INSUFFICIENT_EVIDENCE
     assert finding.provenance == ProvenanceTag.UNAVAILABLE
     assert "vllm_preemptions_total" in (finding.missing_evidence_json or [])
+
+
+def test_ttft_context_gap_recognizes_both_aliases_and_excludes_unavailable(
+    db_session: Session,
+) -> None:
+    t0 = datetime(2027, 1, 1, 1, 0, 0, tzinfo=UTC)
+
+    # 1. Neither TTFT alias present -> context gap recorded.
+    r_none = _create_run(db_session, "ttft-none")
+    _add_tick(
+        db_session,
+        benchmark_id=r_none.id,
+        ts=t0,
+        kv_ratio=0.5,
+        running=10.0,
+        cap_wait=0.0,
+        def_wait=0.0,
+        preemptions=0.0,
+    )
+    f_none = diagnose_capacity_scheduler_queuing(db_session, r_none.id)
+    assert "ttft_ms.mean|client_ttft_mean_ms" in (f_none.missing_evidence_json or [])
+
+    # 2. Legacy client_ttft_mean_ms clears context gap.
+    r_legacy = _create_run(db_session, "ttft-legacy")
+    _add_tick(
+        db_session,
+        benchmark_id=r_legacy.id,
+        ts=t0,
+        kv_ratio=0.5,
+        running=10.0,
+        cap_wait=0.0,
+        def_wait=0.0,
+        preemptions=0.0,
+    )
+    db_session.add(
+        MetricSample(
+            benchmark_id=r_legacy.id,
+            metric_name="client_ttft_mean_ms",
+            value=42.0,
+            unit="ms",
+            timestamp=t0,
+            source="benchmark_runner",
+            provenance=ProvenanceTag.MEASURED.value,
+        )
+    )
+    db_session.commit()
+    f_legacy = diagnose_capacity_scheduler_queuing(db_session, r_legacy.id)
+    assert "ttft_ms.mean|client_ttft_mean_ms" not in (f_legacy.missing_evidence_json or [])
+
+    # 3. Canonical ttft_ms.mean clears context gap.
+    r_canon = _create_run(db_session, "ttft-canon")
+    _add_tick(
+        db_session,
+        benchmark_id=r_canon.id,
+        ts=t0,
+        kv_ratio=0.5,
+        running=10.0,
+        cap_wait=0.0,
+        def_wait=0.0,
+        preemptions=0.0,
+    )
+    db_session.add(
+        MetricSample(
+            benchmark_id=r_canon.id,
+            metric_name="ttft_ms.mean",
+            value=38.0,
+            unit="ms",
+            timestamp=t0,
+            source="benchmark_runner",
+            provenance=ProvenanceTag.MEASURED.value,
+        )
+    )
+    db_session.commit()
+    f_canon = diagnose_capacity_scheduler_queuing(db_session, r_canon.id)
+    assert "ttft_ms.mean|client_ttft_mean_ms" not in (f_canon.missing_evidence_json or [])
+
+    # 4. Both aliases present clears context gap.
+    r_both = _create_run(db_session, "ttft-both")
+    _add_tick(
+        db_session,
+        benchmark_id=r_both.id,
+        ts=t0,
+        kv_ratio=0.5,
+        running=10.0,
+        cap_wait=0.0,
+        def_wait=0.0,
+        preemptions=0.0,
+    )
+    db_session.add_all(
+        [
+            MetricSample(
+                benchmark_id=r_both.id,
+                metric_name="ttft_ms.mean",
+                value=38.0,
+                unit="ms",
+                timestamp=t0,
+                source="benchmark_runner",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=r_both.id,
+                metric_name="client_ttft_mean_ms",
+                value=38.0,
+                unit="ms",
+                timestamp=t0,
+                source="benchmark_runner",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+        ]
+    )
+    db_session.commit()
+    f_both = diagnose_capacity_scheduler_queuing(db_session, r_both.id)
+    assert "ttft_ms.mean|client_ttft_mean_ms" not in (f_both.missing_evidence_json or [])
+
+    # 5. UNAVAILABLE TTFT sample is excluded and keeps context gap.
+    r_unavail = _create_run(db_session, "ttft-unavail")
+    _add_tick(
+        db_session,
+        benchmark_id=r_unavail.id,
+        ts=t0,
+        kv_ratio=0.5,
+        running=10.0,
+        cap_wait=0.0,
+        def_wait=0.0,
+        preemptions=0.0,
+    )
+    db_session.add(
+        MetricSample(
+            benchmark_id=r_unavail.id,
+            metric_name="ttft_ms.mean",
+            value=None,
+            unit="ms",
+            timestamp=t0,
+            source="benchmark_runner",
+            provenance=ProvenanceTag.UNAVAILABLE.value,
+        )
+    )
+    db_session.commit()
+    f_unavail = diagnose_capacity_scheduler_queuing(db_session, r_unavail.id)
+    assert "ttft_ms.mean|client_ttft_mean_ms" in (f_unavail.missing_evidence_json or [])
+
+    # 6. Incorrect unit on both TTFT aliases keeps context gap.
+    for idx, alias in enumerate(("ttft_ms.mean", "client_ttft_mean_ms")):
+        r_bad_unit = _create_run(db_session, f"ttft-bad-unit-{idx}")
+        _add_tick(
+            db_session,
+            benchmark_id=r_bad_unit.id,
+            ts=t0,
+            kv_ratio=0.5,
+            running=10.0,
+            cap_wait=0.0,
+            def_wait=0.0,
+            preemptions=0.0,
+        )
+        db_session.add(
+            MetricSample(
+                benchmark_id=r_bad_unit.id,
+                metric_name=alias,
+                value=0.038,
+                unit="seconds",
+                timestamp=t0,
+                source="benchmark_runner",
+                provenance=ProvenanceTag.MEASURED.value,
+            )
+        )
+        db_session.commit()
+        f_bad_unit = diagnose_capacity_scheduler_queuing(db_session, r_bad_unit.id)
+        assert "ttft_ms.mean|client_ttft_mean_ms" in (f_bad_unit.missing_evidence_json or [])
+
+    # 7. Non-finite (NaN) TTFT on both aliases keeps context gap.
+    # Note: SQLite coerces float("nan") to NULL and enforces ck_metric_samples_unavailable_value,
+    # so construct an in-memory ORM sample via session.query mock to exercise the defensive guard.
+    from unittest.mock import MagicMock
+
+    for idx, alias in enumerate(("ttft_ms.mean", "client_ttft_mean_ms")):
+        r_nan = _create_run(db_session, f"ttft-nan-{idx}")
+        base_samples = _add_tick(
+            db_session,
+            benchmark_id=r_nan.id,
+            ts=t0,
+            kv_ratio=0.5,
+            running=10.0,
+            cap_wait=0.0,
+            def_wait=0.0,
+            preemptions=0.0,
+        )
+        nan_sample = MetricSample(
+            id=f"nan-{idx}",
+            benchmark_id=r_nan.id,
+            metric_name=alias,
+            value=float("nan"),
+            unit="ms",
+            timestamp=t0,
+            source="benchmark_runner",
+            provenance=ProvenanceTag.MEASURED.value,
+        )
+        fake_session = MagicMock()
+        fake_session.get.return_value = r_nan
+        fake_session.query.return_value.filter_by.return_value.all.return_value = [
+            *base_samples,
+            nan_sample,
+        ]
+        f_nan = diagnose_capacity_scheduler_queuing(fake_session, r_nan.id)
+        assert "ttft_ms.mean|client_ttft_mean_ms" in (f_nan.missing_evidence_json or [])
+
+
+def test_generic_queue_time_does_not_satisfy_capacity_rule(db_session: Session) -> None:
+    t0 = datetime(2027, 1, 1, 2, 0, 0, tzinfo=UTC)
+    t1 = t0 + timedelta(seconds=5)
+    run = _create_run(db_session, "cap-no-reason")
+    db_session.add_all(
+        [
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_kv_cache_usage_ratio",
+                value=0.85,
+                unit="ratio",
+                timestamp=t0,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_requests_running",
+                value=16.0,
+                unit="requests",
+                timestamp=t0,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_preemptions_total",
+                value=0.0,
+                unit="count",
+                timestamp=t0,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_request_queue_time_seconds_sum",
+                value=5.0,
+                unit="seconds",
+                timestamp=t0,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_request_queue_time_seconds_count",
+                value=10.0,
+                unit="count",
+                timestamp=t0,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_request_queue_time_seconds_sum",
+                value=25.0,
+                unit="seconds",
+                timestamp=t1,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+            MetricSample(
+                benchmark_id=run.id,
+                metric_name="vllm_request_queue_time_seconds_count",
+                value=20.0,
+                unit="count",
+                timestamp=t1,
+                source="vllm_metrics",
+                provenance=ProvenanceTag.MEASURED.value,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    finding = diagnose_capacity_scheduler_queuing(db_session, run.id)
+    assert finding.status == FindingStatus.INSUFFICIENT_EVIDENCE
+    assert "vllm_requests_waiting_by_reason[reason=capacity]" in (
+        finding.missing_evidence_json or []
+    )

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -31,6 +33,7 @@ from app.intelligence.rules import (
     _coverage_confidence,
     _dominant_provenance,
     _pick_ids,
+    _select_first_available,
     _select_samples,
     evaluate_rule_a_kv_cache_and_preemption,
     evaluate_rule_b_queueing_saturation,
@@ -114,29 +117,593 @@ def _dedupe_samples(groups: Sequence[Sequence[MetricSample]]) -> list[MetricSamp
     return out
 
 
-def _histogram_mean_seconds(
-    samples: Sequence[MetricSample], sum_metric: str, count_metric: str
-) -> tuple[float | None, list[MetricSample]]:
-    sum_samples = _select_samples(samples, sum_metric)
-    cnt_samples = _select_samples(samples, count_metric)
-    if not sum_samples or not cnt_samples:
-        return None, []
-    s_delta = float(sum_samples[-1].value or 0.0) - (
-        float(sum_samples[0].value or 0.0) if len(sum_samples) > 1 else 0.0
+_PREFERRED_HISTOGRAM_SOURCES: tuple[str, ...] = ("colab_vllm_telemetry", "vllm_metrics")
+_HISTOGRAM_COUNT_ABS_TOL = 1e-9
+
+
+class HistogramWindowResult(BaseModel):
+    """Structured result of strict cumulative Prometheus histogram delta evaluation.
+
+    Validation semantics:
+    - Requires >= 2 paired (_sum, _count) scrapes within the same (source, labels) series.
+    - Never falls back to a single-snapshot lifetime cumulative mean (sum / count).
+    - Rejects wrong units, non-finite values, duplicate timestamps, mismatched _sum/_count
+      timestamps, missing series, source/label mismatches, intermediate or end-to-end
+      counter resets, negative sum/count deltas, and zero count deltas.
+    - When optional _bucket observations are present for the selected source, validates
+      cumulative monotonicity across sorted ``le`` bounds at each scrape, presence and
+      equality of the ``+Inf`` bucket against ``_count``, non-decreasing bucket counters
+      across scrapes, and ``delta(+Inf) == delta(_count)``.
+    - Aggregates multiple valid independent label series strictly via observation-weighted
+      delta ratios: ``sum(delta_sum_i) / sum(delta_count_i)``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    histogram_base: str
+    status: Literal["VALID", "INSUFFICIENT_EVIDENCE"]
+    reason: str | None = None
+    mean_seconds: float | None = None
+    delta_sum_s: float | None = None
+    delta_count: float | None = None
+    window_start: datetime | None = None
+    window_end: datetime | None = None
+    window_duration_s: float | None = None
+    scrape_count: int = 0
+    max_scrape_gap_s: float | None = None
+    source: str | None = None
+    ignored_incomplete_sources: list[str] = Field(default_factory=list)
+    detected_vllm_versions: list[str] = Field(default_factory=list)
+    label_identities: list[dict[str, str]] = Field(default_factory=list)
+    series_count: int = 0
+    bucket_validation_status: Literal["NOT_PRESENT", "VALID", "INVALID"] = "NOT_PRESENT"
+    bucket_validation_reason: str | None = None
+    supporting_metric_ids: list[str] = Field(default_factory=list)
+    provenance: ProvenanceTag = ProvenanceTag.UNAVAILABLE
+
+    def to_metadata_dict(self) -> dict[str, Any]:
+        return {
+            "histogram_base": self.histogram_base,
+            "status": self.status,
+            "reason": self.reason,
+            "mean_seconds": round(self.mean_seconds, 9) if self.mean_seconds is not None else None,
+            "delta_sum_s": round(self.delta_sum_s, 9) if self.delta_sum_s is not None else None,
+            "delta_count": self.delta_count,
+            "window_start": self.window_start.isoformat() if self.window_start else None,
+            "window_end": self.window_end.isoformat() if self.window_end else None,
+            "window_duration_s": (
+                round(self.window_duration_s, 6) if self.window_duration_s is not None else None
+            ),
+            "scrape_count": self.scrape_count,
+            "max_scrape_gap_s": (
+                round(self.max_scrape_gap_s, 6) if self.max_scrape_gap_s is not None else None
+            ),
+            "source": self.source,
+            "ignored_incomplete_sources": self.ignored_incomplete_sources,
+            "detected_vllm_versions": self.detected_vllm_versions,
+            "label_identities": self.label_identities,
+            "series_count": self.series_count,
+            "bucket_validation_status": self.bucket_validation_status,
+            "bucket_validation_reason": self.bucket_validation_reason,
+            "supporting_metric_ids": self.supporting_metric_ids,
+            "provenance": self.provenance.value,
+        }
+
+
+def _histogram_label_key(
+    sample: MetricSample,
+    *,
+    drop_le: bool = False,
+) -> tuple[tuple[str, str], ...] | None:
+    """Return canonical sorted label identity excluding parser-only ``_metric_type``."""
+    raw = sample.labels_json
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        return None
+    items: list[tuple[str, str]] = []
+    for k, v in raw.items():
+        key = str(k)
+        if key == "_metric_type":
+            continue
+        if drop_le and key == "le":
+            continue
+        items.append((key, "" if v is None else str(v)))
+    return tuple(sorted(items))
+
+
+def _parse_le_bound(labels_json: Any) -> float | None:
+    """Parse Prometheus cumulative histogram ``le`` boundary strictly."""
+    if not isinstance(labels_json, dict) or "le" not in labels_json:
+        return None
+    raw_le = labels_json["le"]
+    if isinstance(raw_le, bool):
+        return None
+    if isinstance(raw_le, (int, float)):
+        val = float(raw_le)
+        if math.isfinite(val) or val == math.inf:
+            return val
+        return None
+    if not isinstance(raw_le, str):
+        return None
+    cleaned = raw_le.strip()
+    if not cleaned:
+        return None
+    if cleaned.lower() in {"+inf", "inf"}:
+        return math.inf
+    try:
+        val = float(cleaned)
+    except ValueError:
+        return None
+    return val if math.isfinite(val) else None
+
+
+def _reject_histogram(
+    histogram_base: str,
+    reason: str,
+    *,
+    source: str | None = None,
+    ignored_incomplete_sources: Sequence[str] | None = None,
+    detected_vllm_versions: Sequence[str] | None = None,
+    label_identities: Sequence[dict[str, str]] | None = None,
+    series_count: int = 0,
+    bucket_status: Literal["NOT_PRESENT", "VALID", "INVALID"] = "NOT_PRESENT",
+    bucket_reason: str | None = None,
+) -> HistogramWindowResult:
+    return HistogramWindowResult(
+        histogram_base=histogram_base,
+        status="INSUFFICIENT_EVIDENCE",
+        reason=reason,
+        source=source,
+        ignored_incomplete_sources=list(ignored_incomplete_sources or []),
+        detected_vllm_versions=list(detected_vllm_versions or []),
+        label_identities=list(label_identities or []),
+        series_count=series_count,
+        bucket_validation_status=bucket_status,
+        bucket_validation_reason=bucket_reason,
+        provenance=ProvenanceTag.UNAVAILABLE,
     )
-    c_delta = float(cnt_samples[-1].value or 0.0) - (
-        float(cnt_samples[0].value or 0.0) if len(cnt_samples) > 1 else 0.0
+
+
+def compute_histogram_window_mean(
+    samples: Sequence[MetricSample],
+    histogram_base: str,
+) -> HistogramWindowResult:
+    """Compute a strictly validated windowed mean from cumulative Prometheus histograms."""
+    sum_name = f"{histogram_base}_sum"
+    count_name = f"{histogram_base}_count"
+    bucket_name = f"{histogram_base}_bucket"
+
+    sum_all = [
+        s
+        for s in samples
+        if s.metric_name == sum_name and s.provenance != ProvenanceTag.UNAVAILABLE.value
+    ]
+    count_all = [
+        s
+        for s in samples
+        if s.metric_name == count_name and s.provenance != ProvenanceTag.UNAVAILABLE.value
+    ]
+    bucket_all = [
+        s
+        for s in samples
+        if s.metric_name == bucket_name and s.provenance != ProvenanceTag.UNAVAILABLE.value
+    ]
+
+    all_sources = sorted(
+        {s.source for s in (*sum_all, *count_all, *bucket_all) if s.source is not None}
     )
-    # Single snapshot fallback when cumulative count > 0.
-    if len(sum_samples) == 1 or len(cnt_samples) == 1 or c_delta <= 0:
-        s_val = float(sum_samples[-1].value or 0.0)
-        c_val = float(cnt_samples[-1].value or 0.0)
-        if c_val > 0 and s_val >= 0:
-            return s_val / c_val, [*sum_samples[-1:], *cnt_samples[-1:]]
-        return None, []
-    if s_delta >= 0 and c_delta > 0:
-        return s_delta / c_delta, [sum_samples[0], sum_samples[-1], cnt_samples[0], cnt_samples[-1]]
-    return None, []
+    if not sum_all and not count_all:
+        if bucket_all:
+            return _reject_histogram(
+                histogram_base,
+                "missing_sum_and_count_series",
+                source=all_sources[0] if len(all_sources) == 1 else None,
+            )
+        return _reject_histogram(histogram_base, "missing_histogram_series")
+
+    sum_sources = {s.source for s in sum_all}
+    count_sources = {s.source for s in count_all}
+    complete_sources = sum_sources & count_sources
+
+    if not sum_all:
+        return _reject_histogram(
+            histogram_base,
+            "missing_sum_series",
+            source=all_sources[0] if len(all_sources) == 1 else None,
+        )
+    if not count_all:
+        return _reject_histogram(
+            histogram_base,
+            "missing_count_series",
+            source=all_sources[0] if len(all_sources) == 1 else None,
+        )
+    if not complete_sources:
+        return _reject_histogram(histogram_base, "sum_count_source_mismatch")
+
+    # Coherent source selection across the complete histogram family (_sum, _count, _bucket).
+    # Track higher-priority preferred sources that were ignored because they lacked both
+    # _sum and _count, while never pairing across sources.
+    selected_source: str | None = None
+    ignored_incomplete_sources: list[str] = []
+    for preferred in _PREFERRED_HISTOGRAM_SOURCES:
+        if preferred in complete_sources:
+            selected_source = preferred
+            break
+        if preferred in all_sources:
+            ignored_incomplete_sources.append(preferred)
+    if selected_source is None:
+        if len(complete_sources) > 1:
+            return _reject_histogram(
+                histogram_base,
+                "ambiguous_multiple_sources",
+                ignored_incomplete_sources=ignored_incomplete_sources,
+            )
+        selected_source = next(iter(complete_sources))
+
+    sum_rows = [s for s in sum_all if s.source == selected_source]
+    count_rows = [s for s in count_all if s.source == selected_source]
+    bucket_rows = [s for s in bucket_all if s.source == selected_source]
+    all_contributing_rows = (*sum_rows, *count_rows, *bucket_rows)
+
+    detected_versions: list[str] = []
+    label_identities_ctx: list[dict[str, str]] = []
+    series_count_ctx = 0
+
+    def _reject(
+        reason: str,
+        *,
+        bucket_status: Literal["NOT_PRESENT", "VALID", "INVALID"] = "NOT_PRESENT",
+        bucket_reason: str | None = None,
+    ) -> HistogramWindowResult:
+        """Centralized post-selection rejection retaining full diagnostic context."""
+        return _reject_histogram(
+            histogram_base,
+            reason,
+            source=selected_source,
+            ignored_incomplete_sources=ignored_incomplete_sources,
+            detected_vllm_versions=detected_versions,
+            label_identities=label_identities_ctx,
+            series_count=series_count_ctx,
+            bucket_status=bucket_status,
+            bucket_reason=bucket_reason,
+        )
+
+    # Detect _vllm_version discontinuities within the selected histogram source.
+    versions_seen: set[str] = set()
+    missing_version_seen = False
+    for row in all_contributing_rows:
+        raw_ver = (
+            row.labels_json.get("_vllm_version") if isinstance(row.labels_json, dict) else None
+        )
+        ver = str(raw_ver).strip() if raw_ver is not None else ""
+        if ver:
+            versions_seen.add(ver)
+        else:
+            missing_version_seen = True
+    detected_versions = sorted(versions_seen)
+    if len(detected_versions) > 1 or (detected_versions and missing_version_seen):
+        return _reject("vllm_version_discontinuity")
+
+    # Reject wrong units or non-finite values outright rather than silently dropping them.
+    for row in sum_rows:
+        if row.unit != "seconds":
+            return _reject("invalid_sum_unit")
+        if row.value is None or not math.isfinite(row.value):
+            return _reject("non_finite_sum_value")
+    for row in count_rows:
+        if row.unit != "count":
+            return _reject("invalid_count_unit")
+        if row.value is None or not math.isfinite(row.value):
+            return _reject("non_finite_count_value")
+    for row in bucket_rows:
+        if row.unit != "count":
+            return _reject(
+                "invalid_bucket_unit",
+                bucket_status="INVALID",
+                bucket_reason="invalid_bucket_unit",
+            )
+        if row.value is None or not math.isfinite(row.value):
+            return _reject(
+                "non_finite_bucket_value",
+                bucket_status="INVALID",
+                bucket_reason="non_finite_bucket_value",
+            )
+
+    sum_by_label: dict[tuple[tuple[str, str], ...], list[MetricSample]] = {}
+    for row in sum_rows:
+        lk = _histogram_label_key(row)
+        if lk is None:
+            return _reject("invalid_label_metadata")
+        sum_by_label.setdefault(lk, []).append(row)
+
+    count_by_label: dict[tuple[tuple[str, str], ...], list[MetricSample]] = {}
+    for row in count_rows:
+        lk = _histogram_label_key(row)
+        if lk is None:
+            return _reject("invalid_label_metadata")
+        count_by_label.setdefault(lk, []).append(row)
+
+    all_label_keys = sorted(set(sum_by_label.keys()) | set(count_by_label.keys()))
+    label_identities_ctx = [dict(lk) for lk in all_label_keys]
+    series_count_ctx = len(all_label_keys)
+
+    if set(sum_by_label.keys()) != set(count_by_label.keys()):
+        return _reject("sum_count_label_mismatch")
+
+    # Prevent double-counting from overlapping aggregate + granular label sets or
+    # incomparable multi-series label key sets where mutual exclusivity is unprovable.
+    sorted_label_keys = sorted(sum_by_label.keys())
+    label_identities_ctx = [dict(lk) for lk in sorted_label_keys]
+    series_count_ctx = len(sorted_label_keys)
+    if len(sorted_label_keys) > 1:
+        label_item_sets = [set(lk) for lk in sorted_label_keys]
+        for i in range(len(label_item_sets)):
+            for j in range(i + 1, len(label_item_sets)):
+                if label_item_sets[i].issubset(label_item_sets[j]) or label_item_sets[j].issubset(
+                    label_item_sets[i]
+                ):
+                    return _reject("overlapping_label_series")
+        distinct_key_sets = {frozenset(d.keys()) for d in label_identities_ctx}
+        if len(distinct_key_sets) > 1:
+            return _reject("ambiguous_label_key_sets")
+
+    bucket_by_label: dict[tuple[tuple[str, str], ...], list[MetricSample]] = {}
+    for row in bucket_rows:
+        lk = _histogram_label_key(row, drop_le=True)
+        if lk is None:
+            return _reject(
+                "invalid_bucket_label_metadata",
+                bucket_status="INVALID",
+                bucket_reason="invalid_bucket_label_metadata",
+            )
+        bucket_by_label.setdefault(lk, []).append(row)
+
+    if bucket_by_label:
+        if not set(bucket_by_label.keys()).issubset(set(sum_by_label.keys())):
+            return _reject(
+                "bucket_label_mismatch",
+                bucket_status="INVALID",
+                bucket_reason="bucket_label_mismatch",
+            )
+        # Require complete bucket coverage across every aggregated sum/count series.
+        if set(bucket_by_label.keys()) != set(sum_by_label.keys()):
+            return _reject(
+                "incomplete_bucket_coverage",
+                bucket_status="INVALID",
+                bucket_reason="incomplete_bucket_coverage",
+            )
+
+    total_delta_sum = 0.0
+    total_delta_count = 0.0
+    series_windows: list[tuple[datetime, datetime]] = []
+    all_paired_timestamps: set[datetime] = set()
+    max_gap_s = 0.0
+    supporting_objs: list[MetricSample] = []
+    seen_supporting_ids: set[str] = set()
+    any_buckets_validated = False
+
+    def _add_support(obj: MetricSample) -> None:
+        if obj.id not in seen_supporting_ids:
+            seen_supporting_ids.add(obj.id)
+            supporting_objs.append(obj)
+
+    for lk in sorted_label_keys:
+        s_list = sum_by_label[lk]
+        c_list = count_by_label[lk]
+
+        s_by_ts: dict[datetime, MetricSample] = {}
+        for row in s_list:
+            if row.timestamp in s_by_ts:
+                return _reject("duplicate_timestamps")
+            s_by_ts[row.timestamp] = row
+
+        c_by_ts: dict[datetime, MetricSample] = {}
+        for row in c_list:
+            if row.timestamp in c_by_ts:
+                return _reject("duplicate_timestamps")
+            c_by_ts[row.timestamp] = row
+
+        if set(s_by_ts.keys()) != set(c_by_ts.keys()):
+            return _reject("mismatched_sum_count_timestamps")
+
+        ts_ordered = sorted(s_by_ts.keys())
+        if len(ts_ordered) < 2:
+            return _reject("single_snapshot_insufficient_window")
+
+        # Scan every adjacent pair to detect intermediate and end-to-end counter resets.
+        for idx in range(len(ts_ordered) - 1):
+            t_prev, t_next = ts_ordered[idx], ts_ordered[idx + 1]
+            s_prev = float(s_by_ts[t_prev].value or 0.0)
+            s_next = float(s_by_ts[t_next].value or 0.0)
+            c_prev = float(c_by_ts[t_prev].value or 0.0)
+            c_next = float(c_by_ts[t_next].value or 0.0)
+            if s_prev < 0.0 or s_next < 0.0:
+                return _reject("negative_sum_value")
+            if c_prev < 0.0 or c_next < 0.0:
+                return _reject("negative_count_value")
+            if s_next < s_prev or c_next < c_prev:
+                return _reject("counter_reset_detected")
+            gap_s = (t_next - t_prev).total_seconds()
+            if gap_s > max_gap_s:
+                max_gap_s = gap_s
+
+        t_start, t_end = ts_ordered[0], ts_ordered[-1]
+        s_start = float(s_by_ts[t_start].value or 0.0)
+        s_end = float(s_by_ts[t_end].value or 0.0)
+        c_start = float(c_by_ts[t_start].value or 0.0)
+        c_end = float(c_by_ts[t_end].value or 0.0)
+
+        delta_sum = s_end - s_start
+        delta_count = c_end - c_start
+        if delta_sum < 0.0:
+            return _reject("negative_sum_delta")
+        if delta_count < 0.0:
+            return _reject("negative_count_delta")
+        if delta_count == 0.0:
+            return _reject("zero_count_delta")
+        if not math.isfinite(delta_sum) or not math.isfinite(delta_count):
+            return _reject("non_finite_histogram_delta")
+
+        # Validate optional cumulative buckets strictly when present for this series.
+        b_list = bucket_by_label.get(lk, [])
+        inf_endpoints: list[MetricSample] = []
+        if b_list:
+            any_buckets_validated = True
+            buckets_by_ts: dict[datetime, dict[float, MetricSample]] = {}
+            for brow in b_list:
+                le_bound = _parse_le_bound(brow.labels_json)
+                if le_bound is None:
+                    return _reject(
+                        "invalid_bucket_le_bound",
+                        bucket_status="INVALID",
+                        bucket_reason="invalid_bucket_le_bound",
+                    )
+                ts_map = buckets_by_ts.setdefault(brow.timestamp, {})
+                if le_bound in ts_map:
+                    return _reject(
+                        "duplicate_bucket_boundary",
+                        bucket_status="INVALID",
+                        bucket_reason="duplicate_bucket_boundary",
+                    )
+                ts_map[le_bound] = brow
+
+            if not set(buckets_by_ts.keys()).issubset(set(ts_ordered)):
+                return _reject(
+                    "mismatched_bucket_timestamps",
+                    bucket_status="INVALID",
+                    bucket_reason="mismatched_bucket_timestamps",
+                )
+            if t_start not in buckets_by_ts or t_end not in buckets_by_ts:
+                return _reject(
+                    "missing_bucket_window_endpoints",
+                    bucket_status="INVALID",
+                    bucket_reason="missing_bucket_window_endpoints",
+                )
+
+            ordered_bucket_ts = sorted(buckets_by_ts.keys())
+            expected_bounds = frozenset(buckets_by_ts[t_start].keys())
+            for bt in ordered_bucket_ts[1:]:
+                if frozenset(buckets_by_ts[bt].keys()) != expected_bounds:
+                    return _reject(
+                        "inconsistent_bucket_boundaries",
+                        bucket_status="INVALID",
+                        bucket_reason="inconsistent_bucket_boundaries",
+                    )
+
+            for bt in ordered_bucket_ts:
+                bmap = buckets_by_ts[bt]
+                sorted_bounds = sorted(bmap.keys())
+                prev_bval = -1.0
+                for bound in sorted_bounds:
+                    bval = float(bmap[bound].value or 0.0)
+                    if bval < 0.0:
+                        return _reject(
+                            "negative_bucket_value",
+                            bucket_status="INVALID",
+                            bucket_reason="negative_bucket_value",
+                        )
+                    if prev_bval >= 0.0 and bval < prev_bval:
+                        return _reject(
+                            "bucket_not_monotonic",
+                            bucket_status="INVALID",
+                            bucket_reason="bucket_not_monotonic",
+                        )
+                    prev_bval = bval
+
+                if math.inf not in bmap:
+                    return _reject(
+                        "missing_inf_bucket",
+                        bucket_status="INVALID",
+                        bucket_reason="missing_inf_bucket",
+                    )
+                inf_val = float(bmap[math.inf].value or 0.0)
+                cnt_val = float(c_by_ts[bt].value or 0.0)
+                if not math.isclose(
+                    inf_val, cnt_val, rel_tol=0.0, abs_tol=_HISTOGRAM_COUNT_ABS_TOL
+                ):
+                    return _reject(
+                        "inf_bucket_count_mismatch",
+                        bucket_status="INVALID",
+                        bucket_reason="inf_bucket_count_mismatch",
+                    )
+
+            # Check cumulative bucket counter monotonicity across scrapes for shared bounds.
+            for idx in range(len(ordered_bucket_ts) - 1):
+                cur_map = buckets_by_ts[ordered_bucket_ts[idx]]
+                nxt_map = buckets_by_ts[ordered_bucket_ts[idx + 1]]
+                for bound in expected_bounds:
+                    cur_val = float(cur_map[bound].value or 0.0)
+                    nxt_val = float(nxt_map[bound].value or 0.0)
+                    if nxt_val < cur_val:
+                        return _reject(
+                            "bucket_counter_reset_detected",
+                            bucket_status="INVALID",
+                            bucket_reason="bucket_counter_reset_detected",
+                        )
+
+            inf_delta = float(buckets_by_ts[t_end][math.inf].value or 0.0) - float(
+                buckets_by_ts[t_start][math.inf].value or 0.0
+            )
+            if not math.isclose(
+                inf_delta, delta_count, rel_tol=0.0, abs_tol=_HISTOGRAM_COUNT_ABS_TOL
+            ):
+                return _reject(
+                    "bucket_delta_count_mismatch",
+                    bucket_status="INVALID",
+                    bucket_reason="bucket_delta_count_mismatch",
+                )
+            inf_endpoints = [buckets_by_ts[t_start][math.inf], buckets_by_ts[t_end][math.inf]]
+
+        total_delta_sum += delta_sum
+        total_delta_count += delta_count
+        series_windows.append((t_start, t_end))
+        all_paired_timestamps.update(ts_ordered)
+        for obj in (s_by_ts[t_start], s_by_ts[t_end], c_by_ts[t_start], c_by_ts[t_end]):
+            _add_support(obj)
+        for obj in inf_endpoints:
+            _add_support(obj)
+
+    # Require identical [window_start, window_end] bounds across aggregated series;
+    # never silently intersect, align, or truncate incompatible windows.
+    if len(set(series_windows)) > 1:
+        return _reject(
+            "incompatible_multi_series_windows",
+            bucket_status="VALID" if any_buckets_validated else "NOT_PRESENT",
+        )
+
+    if total_delta_count <= 0.0 or not math.isfinite(total_delta_sum):
+        return _reject("invalid_aggregated_delta")
+    weighted_mean = total_delta_sum / total_delta_count
+    if not math.isfinite(weighted_mean) or weighted_mean < 0.0:
+        return _reject("non_finite_histogram_mean")
+
+    w_start, w_end = series_windows[0]
+    # Conservative provenance covers ALL contributing _sum, _count, and _bucket samples
+    # (including intermediate scrapes and non-+Inf buckets), not just endpoints.
+    prov = _dominant_provenance(all_contributing_rows)
+    return HistogramWindowResult(
+        histogram_base=histogram_base,
+        status="VALID",
+        reason=None,
+        mean_seconds=weighted_mean,
+        delta_sum_s=total_delta_sum,
+        delta_count=total_delta_count,
+        window_start=w_start,
+        window_end=w_end,
+        window_duration_s=(w_end - w_start).total_seconds(),
+        scrape_count=len(all_paired_timestamps),
+        max_scrape_gap_s=max_gap_s,
+        source=selected_source,
+        ignored_incomplete_sources=ignored_incomplete_sources,
+        detected_vllm_versions=detected_versions,
+        label_identities=label_identities_ctx,
+        series_count=series_count_ctx,
+        bucket_validation_status="VALID" if any_buckets_validated else "NOT_PRESENT",
+        bucket_validation_reason=None,
+        supporting_metric_ids=[obj.id for obj in supporting_objs],
+        provenance=prov,
+    )
 
 
 def evaluate_gpu_compute_saturation(
@@ -145,10 +712,18 @@ def evaluate_gpu_compute_saturation(
     *,
     high_sm_util_pct: float = 85.0,
 ) -> DiagnosticAssessment:
-    """Detect GPU compute saturation using SM utilization + corroborating execution signals.
+    """Evaluate GPU compute saturation without mistaking activity telemetry for FLOP/s.
 
-    Never infers compute saturation from SM utilization alone — requires at least one
-    corroborating signal (active running requests, power draw, throughput, or clocks).
+    The current AIPI telemetry pipeline does NOT collect validated compute-specific
+    profiler counters (e.g., achieved SM/Tensor Core FLOP/s or Nsight Compute sustained
+    compute throughput). High NVML SM utilization, power draw, active requests, token
+    throughput, DRAM bandwidth, or theoretical/estimated FLOPs do NOT independently
+    establish compute saturation.
+
+    Observed activity signals are preserved in ``observed_values`` and
+    ``thresholds_json["observed"]`` for context, while ``supporting_metric_ids`` remains
+    empty and status returns ``INSUFFICIENT_EVIDENCE`` until validated compute-specific
+    profiler evidence is supported.
     """
     run = session.get(BenchmarkRun, benchmark_id)
     if run is None:
@@ -161,61 +736,29 @@ def evaluate_gpu_compute_saturation(
     tps_samples = _select_samples(samples, "output_tokens_per_sec")
     bw_samples = _select_samples(samples, "dram_bandwidth_achieved_gbps")
 
-    corroborators = [g for g in (power_samples, running_samples, tps_samples) if g]
-    missing: list[str] = []
+    missing: list[str] = [
+        "validated_compute_profiler_metrics(achieved_flops_per_s|tensor_core_throughput)"
+    ]
     if not sm_samples:
         missing.append("gpu_sm_utilization_pct")
-    if not corroborators:
-        missing.append(
-            "corroborating_signal(gpu_power_watts|vllm_requests_running|output_tokens_per_sec)"
-        )
 
     alternatives = [
         "High SM utilization can coexist with memory stalls during latency-sensitive kernels.",
         "Thermal or power throttling can pin SM activity high while lowering actual FLOP/s.",
+        "Power draw, active requests, and token throughput reflect workload activity, not "
+        "compute roof utilization.",
     ]
     limitations = [
-        "SM utilization alone does not measure achieved FLOP/s or Tensor Core efficiency.",
-        "Requires profiler counters / roofline comparison to confirm peak compute saturation.",
+        "The current telemetry pipeline does not collect validated compute-specific profiler "
+        "counters (e.g., Nsight Compute SM/Tensor Core throughput or achieved FLOP/s).",
+        "GPU SM utilization, power draw, active requests, output token throughput, DRAM "
+        "bandwidth, and theoretical/estimated FLOPs do NOT independently prove compute "
+        "saturation.",
     ]
 
-    if missing:
-        next_meas = (
-            "Collect gpu_sm_utilization_pct alongside gpu_power_watts, active running requests, "
-            "and Tensor Core profiler counters (e.g., Nsight Compute)."
-        )
-        finding = BottleneckFindingCreate(
-            benchmark_id=benchmark_id,
-            category=COMPUTE_SATURATION_CATEGORY,
-            severity=FindingSeverity.INFO,
-            confidence=None,
-            status=FindingStatus.INSUFFICIENT_EVIDENCE,
-            explanation=(
-                f"Insufficient evidence for GPU compute saturation on {benchmark_id}. "
-                f"Missing: {', '.join(missing)}."
-            ),
-            supporting_metric_ids=[],
-            thresholds_json={
-                "high_sm_util_pct": high_sm_util_pct,
-                "confidence_category": "UNAVAILABLE",
-            },
-            limitations_json=limitations,
-            missing_evidence_json=missing,
-            alternative_explanations=alternatives,
-            suggested_next_measurement=next_meas,
-            provenance=ProvenanceTag.UNAVAILABLE,
-        )
-        return DiagnosticAssessment(
-            rule_id="RULE_GPU_COMPUTE_SATURATION",
-            finding=finding,
-            categorical_confidence="UNAVAILABLE",
-            alternative_explanations=alternatives,
-            suggested_next_measurement=next_meas,
-        )
-
     sm_vals = [float(s.value) for s in sm_samples if s.value is not None]
-    sm_mean = sum(sm_vals) / len(sm_vals)
-    sm_max = max(sm_vals)
+    sm_mean = (sum(sm_vals) / len(sm_vals)) if sm_vals else None
+    sm_max = max(sm_vals) if sm_vals else None
     power_mean = (
         sum(float(s.value) for s in power_samples if s.value is not None) / len(power_samples)
         if power_samples
@@ -224,6 +767,11 @@ def evaluate_gpu_compute_saturation(
     running_max = max(
         (float(s.value) for s in running_samples if s.value is not None), default=None
     )
+    tps_mean = (
+        sum(float(s.value) for s in tps_samples if s.value is not None) / len(tps_samples)
+        if tps_samples
+        else None
+    )
     peak_bw = run.hardware_profile.peak_memory_bandwidth_gbps if run.hardware_profile else None
     bw_ratio = (
         (sum(float(s.value) for s in bw_samples if s.value is not None) / len(bw_samples)) / peak_bw
@@ -231,94 +779,60 @@ def evaluate_gpu_compute_saturation(
         else None
     )
 
-    supporting = _dedupe_samples(
-        [sm_samples, power_samples, running_samples, tps_samples, bw_samples]
-    )
-    prov = _dominant_provenance(supporting)
-    optional_present = sum(
-        1 for g in (power_samples, running_samples, tps_samples, bw_samples) if g
-    )
-    conf: CategoricalConfidence = _coverage_confidence(
-        all_required_present=True,
-        optional_present_count=optional_present,
-        optional_total_count=4,
-        provenance=prov,
-    )
-    if _has_unavailable_samples(samples, "gpu_sm_utilization_pct") and conf == "HIGH":
-        conf = "MEDIUM"
-
     observed = {
-        "gpu_sm_utilization_mean_pct": round(sm_mean, 4),
-        "gpu_sm_utilization_max_pct": round(sm_max, 4),
+        "gpu_sm_utilization_mean_pct": round(sm_mean, 4) if sm_mean is not None else None,
+        "gpu_sm_utilization_max_pct": round(sm_max, 4) if sm_max is not None else None,
         "gpu_power_mean_watts": round(power_mean, 4) if power_mean is not None else None,
         "requests_running_max": running_max,
+        "output_tokens_per_sec_mean": round(tps_mean, 4) if tps_mean is not None else None,
         "bandwidth_utilization_ratio": round(bw_ratio, 4) if bw_ratio is not None else None,
+        "validated_compute_profiler_available": False,
     }
     thresholds = {
-        "high_sm_util_pct": high_sm_util_pct,
-        "confidence_category": conf,
+        "high_sm_util_pct_context_only": high_sm_util_pct,
+        "confidence_category": "UNAVAILABLE",
         "observed": observed,
     }
 
-    active_work = running_max is None or running_max > 0
-    if sm_mean >= high_sm_util_pct and active_work:
-        if bw_ratio is not None and bw_ratio >= 0.70:
-            explanation = (
-                f"High GPU SM utilization (mean={sm_mean:.1f}%, peak={sm_max:.1f}%) co-occurs with "
-                f"high DRAM bandwidth utilization ({bw_ratio * 100:.1f}%) on {benchmark_id}; "
-                "workload is co-saturated (compute and memory bandwidth both heavily engaged)."
-            )
-            conf = "LOW" if prov != ProvenanceTag.UNAVAILABLE else "UNAVAILABLE"
-            thresholds["confidence_category"] = conf
-        else:
-            explanation = (
-                f"GPU compute saturation indicated on {benchmark_id}: SM utilization averaged "
-                f"{sm_mean:.1f}% (peak={sm_max:.1f}%) with active corroborating telemetry."
-            )
-        next_meas = (
-            "Evaluate tensor-parallel scaling, compatible precision options (e.g., FP8 only on "
-            "SM >= 8.9), or batch-size tuning in export mode."
-        )
-        finding = BottleneckFindingCreate(
-            benchmark_id=benchmark_id,
-            category=COMPUTE_SATURATION_CATEGORY,
-            severity=FindingSeverity.HIGH if sm_mean >= 92.0 else FindingSeverity.MEDIUM,
-            confidence=None,
-            status=FindingStatus.DETECTED,
-            explanation=explanation,
-            supporting_metric_ids=[s.id for s in supporting],
-            thresholds_json=thresholds,
-            limitations_json=limitations,
-            missing_evidence_json=[],
-            alternative_explanations=alternatives,
-            suggested_next_measurement=next_meas,
-            provenance=prov,
+    if sm_mean is not None:
+        activity_context = (
+            f"Observed activity context (NOT proof of compute saturation): "
+            f"SM util mean={sm_mean:.1f}%, max={sm_max:.1f}%"
+            + (f", power mean={power_mean:.1f} W" if power_mean is not None else "")
+            + (f", running max={running_max:.1f}" if running_max is not None else "")
+            + (f", DRAM BW ratio={bw_ratio * 100:.1f}%" if bw_ratio is not None else "")
+            + "."
         )
     else:
-        next_meas = None
-        finding = BottleneckFindingCreate(
-            benchmark_id=benchmark_id,
-            category=COMPUTE_SATURATION_CATEGORY,
-            severity=FindingSeverity.INFO,
-            confidence=None,
-            status=FindingStatus.NO_SIGNIFICANT_BOTTLENECK_DETECTED,
-            explanation=(
-                f"No GPU compute saturation detected on {benchmark_id}: SM utilization averaged "
-                f"{sm_mean:.1f}% (threshold={high_sm_util_pct:.1f}%)."
-            ),
-            supporting_metric_ids=[s.id for s in supporting],
-            thresholds_json=thresholds,
-            limitations_json=limitations,
-            missing_evidence_json=[],
-            alternative_explanations=alternatives,
-            suggested_next_measurement=next_meas,
-            provenance=prov,
-        )
+        activity_context = "gpu_sm_utilization_pct is unavailable."
 
+    next_meas = (
+        "Collect validated compute-specific profiler counters (e.g., Nsight Compute SM / "
+        "Tensor Core throughput and achieved FLOP/s) before evaluating compute saturation."
+    )
+    finding = BottleneckFindingCreate(
+        benchmark_id=benchmark_id,
+        category=COMPUTE_SATURATION_CATEGORY,
+        severity=FindingSeverity.INFO,
+        confidence=None,
+        status=FindingStatus.INSUFFICIENT_EVIDENCE,
+        explanation=(
+            f"Insufficient evidence to determine GPU compute saturation on {benchmark_id}: "
+            "validated compute-specific profiler counters are not collected by the current "
+            f"telemetry pipeline. {activity_context}"
+        ),
+        supporting_metric_ids=[],
+        thresholds_json=thresholds,
+        limitations_json=limitations,
+        missing_evidence_json=missing,
+        alternative_explanations=alternatives,
+        suggested_next_measurement=next_meas,
+        provenance=ProvenanceTag.UNAVAILABLE,
+    )
     return DiagnosticAssessment(
         rule_id="RULE_GPU_COMPUTE_SATURATION",
         finding=finding,
-        categorical_confidence=conf,
+        categorical_confidence="UNAVAILABLE",
         observed_values=observed,
         alternative_explanations=alternatives,
         suggested_next_measurement=next_meas,
@@ -498,15 +1012,16 @@ def evaluate_decode_vs_prefill_bottleneck(
         raise ValueError(f"BenchmarkRun not found: {benchmark_id}")
     samples = session.query(MetricSample).filter_by(benchmark_id=benchmark_id).all()
 
-    prefill_mean_s, prefill_src = _histogram_mean_seconds(
-        samples, "vllm_request_prefill_time_seconds_sum", "vllm_request_prefill_time_seconds_count"
-    )
-    decode_mean_s, decode_src = _histogram_mean_seconds(
-        samples, "vllm_request_decode_time_seconds_sum", "vllm_request_decode_time_seconds_count"
-    )
+    prefill_hist = compute_histogram_window_mean(samples, "vllm_request_prefill_time_seconds")
+    decode_hist = compute_histogram_window_mean(samples, "vllm_request_decode_time_seconds")
+    sample_by_id = {s.id: s for s in samples}
 
-    ttft_samples = _select_samples(samples, "client_ttft_mean_ms")
-    tpot_samples = _select_samples(samples, "client_tpot_mean_ms")
+    ttft_samples = _select_first_available(
+        samples, ("ttft_ms.mean", "client_ttft_mean_ms"), expected_unit="ms"
+    )
+    tpot_samples = _select_first_available(
+        samples, ("tpot_ms.mean", "client_tpot_mean_ms"), expected_unit="ms"
+    )
     wl = run.workload
     out_len = wl.output_length if (wl and wl.output_length) else None
 
@@ -514,16 +1029,36 @@ def evaluate_decode_vs_prefill_bottleneck(
     prefill_ms: float | None = None
     decode_total_ms: float | None = None
     supporting_groups: list[Sequence[MetricSample]] = []
+    histogram_rejection_reasons: dict[str, str] = {}
+    if (
+        prefill_hist.status != "VALID"
+        and prefill_hist.reason
+        and prefill_hist.reason != "missing_histogram_series"
+    ):
+        histogram_rejection_reasons["prefill"] = prefill_hist.reason
+    if (
+        decode_hist.status != "VALID"
+        and decode_hist.reason
+        and decode_hist.reason != "missing_histogram_series"
+    ):
+        histogram_rejection_reasons["decode"] = decode_hist.reason
 
     if (
-        prefill_mean_s is not None
-        and decode_mean_s is not None
-        and (prefill_mean_s + decode_mean_s) > 0
+        prefill_hist.status == "VALID"
+        and decode_hist.status == "VALID"
+        and prefill_hist.mean_seconds is not None
+        and decode_hist.mean_seconds is not None
+        and (prefill_hist.mean_seconds + decode_hist.mean_seconds) > 0
     ):
-        prefill_ms = prefill_mean_s * 1000.0
-        decode_total_ms = decode_mean_s * 1000.0
+        prefill_ms = prefill_hist.mean_seconds * 1000.0
+        decode_total_ms = decode_hist.mean_seconds * 1000.0
         source_mode = "VLLM_PHASE_HISTOGRAMS"
-        supporting_groups.extend([prefill_src, decode_src])
+        hist_objs = [
+            sample_by_id[sid]
+            for sid in (*prefill_hist.supporting_metric_ids, *decode_hist.supporting_metric_ids)
+            if sid in sample_by_id
+        ]
+        supporting_groups.append(hist_objs)
     elif ttft_samples and tpot_samples and out_len and out_len > 1:
         prefill_ms = float(ttft_samples[-1].value or 0.0)
         decode_total_ms = float(tpot_samples[-1].value or 0.0) * float(out_len - 1)
@@ -539,17 +1074,34 @@ def evaluate_decode_vs_prefill_bottleneck(
         "Requires server prefill/decode histograms or streaming TTFT+TPOT with known "
         "output length.",
     ]
+    if histogram_rejection_reasons:
+        limitations.append(
+            "Phase histogram window rejected: "
+            + ", ".join(f"{k}={v}" for k, v in sorted(histogram_rejection_reasons.items()))
+            + "."
+        )
 
     if prefill_ms is None or decode_total_ms is None or (prefill_ms + decode_total_ms) <= 0:
         missing = [
             "vllm_request_prefill_time_seconds_{sum,count} & "
             "vllm_request_decode_time_seconds_{sum,count}"
-            " OR (client_ttft_mean_ms + client_tpot_mean_ms + workload.output_length)"
+            " OR ((ttft_ms.mean|client_ttft_mean_ms) + "
+            "(tpot_ms.mean|client_tpot_mean_ms) + workload.output_length)"
         ]
+        if histogram_rejection_reasons:
+            missing.append(
+                "valid_histogram_window("
+                + ",".join(f"{k}:{v}" for k, v in sorted(histogram_rejection_reasons.items()))
+                + ")"
+            )
         next_meas = (
             "Run a streaming benchmark capturing client TTFT/TPOT or enable vLLM prefill/decode "
             "phase time histograms."
         )
+        observed_unavail: dict[str, Any] = {
+            "source_mode": "UNAVAILABLE",
+            "histogram_rejection_reasons": histogram_rejection_reasons or None,
+        }
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=DECODE_VS_PREFILL_CATEGORY,
@@ -564,6 +1116,7 @@ def evaluate_decode_vs_prefill_bottleneck(
             thresholds_json={
                 "dominance_ratio_threshold": dominance_ratio_threshold,
                 "confidence_category": "UNAVAILABLE",
+                "observed": observed_unavail,
             },
             limitations_json=limitations,
             missing_evidence_json=missing,
@@ -575,6 +1128,7 @@ def evaluate_decode_vs_prefill_bottleneck(
             rule_id="RULE_DECODE_VS_PREFILL",
             finding=finding,
             categorical_confidence="UNAVAILABLE",
+            observed_values=observed_unavail,
             alternative_explanations=alternatives,
             suggested_next_measurement=next_meas,
         )
@@ -582,7 +1136,13 @@ def evaluate_decode_vs_prefill_bottleneck(
     total_ms = prefill_ms + decode_total_ms
     prefill_share = prefill_ms / total_ms
     decode_share = decode_total_ms / total_ms
-    supporting = _dedupe_samples(supporting_groups)
+    supporting: list[MetricSample] = []
+    seen_sids: set[str] = set()
+    for grp in supporting_groups:
+        for obj in grp:
+            if obj.id not in seen_sids:
+                seen_sids.add(obj.id)
+                supporting.append(obj)
     prov = _dominant_provenance(supporting)
     if source_mode == "CLIENT_STREAMING_TTFT_TPOT" and prov == ProvenanceTag.MEASURED:
         # Phase decomposition from TTFT/TPOT * (N-1) includes approximation assumptions.
@@ -607,6 +1167,11 @@ def evaluate_decode_vs_prefill_bottleneck(
         "decode_share": round(decode_share, 4),
         "dominant_phase": dominant_phase,
     }
+    if source_mode == "VLLM_PHASE_HISTOGRAMS":
+        observed["prefill_histogram"] = prefill_hist.to_metadata_dict()
+        observed["decode_histogram"] = decode_hist.to_metadata_dict()
+    elif histogram_rejection_reasons:
+        observed["histogram_rejection_reasons"] = histogram_rejection_reasons
     thresholds = {
         "dominance_ratio_threshold": dominance_ratio_threshold,
         "confidence_category": conf,
@@ -614,6 +1179,7 @@ def evaluate_decode_vs_prefill_bottleneck(
     }
 
     if dominant_phase in {"PREFILL_DOMINATED", "DECODE_DOMINATED"}:
+        # Phase dominance is a workload characteristic, NOT automatically a bottleneck.
         next_meas = (
             "For prefill-dominated runs, inspect chunked prefill & prompt caching hit rate; "
             "for decode-dominated runs, collect achieved DRAM bandwidth & sweep batch size."
@@ -621,13 +1187,14 @@ def evaluate_decode_vs_prefill_bottleneck(
         finding = BottleneckFindingCreate(
             benchmark_id=benchmark_id,
             category=DECODE_VS_PREFILL_CATEGORY,
-            severity=FindingSeverity.MEDIUM,
+            severity=FindingSeverity.INFO,
             confidence=None,
-            status=FindingStatus.DETECTED,
+            status=FindingStatus.NO_SIGNIFICANT_BOTTLENECK_DETECTED,
             explanation=(
-                f"Workload on {benchmark_id} is {dominant_phase} ({source_mode}): "
-                f"prefill={prefill_ms:.1f} ms ({prefill_share * 100:.1f}%), "
-                f"decode={decode_total_ms:.1f} ms ({decode_share * 100:.1f}%)."
+                f"Workload characterization on {benchmark_id}: {dominant_phase} "
+                f"({source_mode}): prefill={prefill_ms:.1f} ms ({prefill_share * 100:.1f}%), "
+                f"decode={decode_total_ms:.1f} ms ({decode_share * 100:.1f}%). "
+                "Phase dominance alone is a workload characteristic, not a performance bottleneck."
             ),
             supporting_metric_ids=[s.id for s in supporting],
             thresholds_json=thresholds,

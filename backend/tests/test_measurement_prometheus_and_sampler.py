@@ -111,3 +111,73 @@ def test_telemetry_sampler_and_availability_report() -> None:
     assert any(
         "profiler counters" in lim for lim in by_name["dram_bandwidth_achieved_gbps"].limitations
     )
+
+
+def test_all_seven_histogram_families_assign_correct_suffix_units() -> None:
+    now = datetime(2027, 1, 1, 0, 0, 0, tzinfo=UTC)
+    families = [
+        ("vllm:request_queue_time_seconds", "vllm_request_queue_time_seconds"),
+        ("vllm:request_prefill_time_seconds", "vllm_request_prefill_time_seconds"),
+        ("vllm:request_decode_time_seconds", "vllm_request_decode_time_seconds"),
+        ("vllm:time_to_first_token_seconds", "vllm_ttft_seconds"),
+        ("vllm:request_time_per_output_token_seconds", "vllm_tpot_seconds"),
+        ("vllm:inter_token_latency_seconds", "vllm_itl_seconds"),
+        ("vllm:e2e_request_latency_seconds", "vllm_e2e_seconds"),
+    ]
+    lines: list[str] = []
+    for raw_base, _ in families:
+        lines.append(f"# HELP {raw_base} Histogram help text for {raw_base}.")
+        lines.append(f"# TYPE {raw_base} histogram")
+        lines.append(f'{raw_base}_sum{{model_name="m",engine="0"}} 12.5')
+        lines.append(f'{raw_base}_count{{model_name="m",engine="0"}} 10')
+        lines.append(f'{raw_base}_bucket{{model_name="m",engine="0",le="0.5"}} 6')
+        lines.append(f'{raw_base}_bucket{{model_name="m",engine="0",le="+Inf"}} 10')
+    lines.append('vllm:unknown_hist_family_sum{model_name="m"} 1.0')
+    lines.append('vllm:time_to_first_token_seconds_sum{model_name="m"} NaN')
+
+    raw = parse_prometheus_text("\n".join(lines), timestamp=now)
+    # Non-finite value is rejected at parse time; unknown metric is preserved.
+    assert len(raw) == len(families) * 4 + 1
+    samples, mapping = map_vllm_metrics(
+        benchmark_id="bench-hist-units",
+        raw_metrics=raw,
+        vllm_version="0.7.3",
+    )
+    by_raw = {s.raw_metric_name: s for s in samples}
+    for raw_base, canon_base in families:
+        sum_s = by_raw[f"{raw_base}_sum"]
+        cnt_s = by_raw[f"{raw_base}_count"]
+        bkt_s = by_raw[f"{raw_base}_bucket"]
+        assert sum_s.metric_name == f"{canon_base}_sum"
+        assert sum_s.unit == "seconds"
+        assert sum_s.timestamp == now
+        assert sum_s.labels_json is not None
+        assert sum_s.labels_json["_vllm_version"] == "0.7.3"
+        assert sum_s.labels_json["_metric_type"] == "histogram"
+        assert sum_s.labels_json["model_name"] == "m"
+        assert sum_s.labels_json["engine"] == "0"
+
+        assert cnt_s.metric_name == f"{canon_base}_count"
+        assert cnt_s.unit == "count"
+        assert cnt_s.labels_json is not None
+        assert cnt_s.labels_json["_vllm_version"] == "0.7.3"
+        assert cnt_s.labels_json["_metric_type"] == "histogram"
+
+        assert bkt_s.metric_name == f"{canon_base}_bucket"
+        assert bkt_s.unit == "count"
+        assert bkt_s.labels_json is not None
+        assert bkt_s.labels_json["le"] == "+Inf"
+        assert bkt_s.labels_json["_vllm_version"] == "0.7.3"
+        assert bkt_s.labels_json["_metric_type"] == "histogram"
+
+    # Also verify non-Inf bucket preserves exact string `le` label.
+    bkt_05 = next(
+        s
+        for s in samples
+        if s.raw_metric_name == "vllm:request_queue_time_seconds_bucket"
+        and s.labels_json is not None
+        and s.labels_json.get("le") == "0.5"
+    )
+    assert bkt_05.unit == "count"
+    assert mapping["vllm:unknown_hist_family_sum"] == "vllm_raw.vllm:unknown_hist_family_sum"
+    assert by_raw["vllm:unknown_hist_family_sum"].unit == "raw"

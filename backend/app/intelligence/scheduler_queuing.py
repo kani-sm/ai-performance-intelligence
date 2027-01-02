@@ -15,6 +15,7 @@ Constraints:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
@@ -127,11 +128,15 @@ def diagnose_capacity_scheduler_queuing(
     if run.full_vllm_launch_command is None:
         context_gaps.append("full_vllm_launch_command")
     has_ttft = any(
-        s.metric_name == "client_ttft_mean_ms" and s.provenance != ProvenanceTag.UNAVAILABLE.value
+        s.metric_name in {"ttft_ms.mean", "client_ttft_mean_ms"}
+        and s.unit == "ms"
+        and s.provenance != ProvenanceTag.UNAVAILABLE.value
+        and s.value is not None
+        and math.isfinite(s.value)
         for s in samples
     )
     if not has_ttft:
-        context_gaps.append("client_ttft_mean_ms")
+        context_gaps.append("ttft_ms.mean|client_ttft_mean_ms")
 
     base_limitations = [
         "No universal KV-cache utilization threshold is asserted or applied.",
