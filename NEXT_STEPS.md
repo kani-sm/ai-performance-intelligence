@@ -1,0 +1,64 @@
+# AI Performance Intelligence — Next Steps & Roadmap
+
+**Last Updated:** `2027-01-02`
+**Baseline:** `master` @ `cccaf53` (`4c73dd4`, `4f64808`, `8a1c134`, `cccaf53`) + commit of the 5 root protocol documentation files.
+
+---
+
+## 1. Immediate Next Tasks (Recommended Execution Order)
+
+| Priority | Task | Dependencies / Blockers | Notes |
+| --- | --- | --- | --- |
+| **P0** | **Run clean single-pass full backend `pytest` + Ruff check/format** covering Stage 2A (`test_ncu_importer.py` + `test_l4_validation_readiness.py` + all existing backend tests) and `validation_agent/tests/`. | None (local CPU-only). Note local venv is Python `3.13.3`, so record that explicitly. | Establishes fresh baseline after `4c73dd4`..`cccaf53` and `7c4aa0b`. |
+| **P1** | *(Done `2027-01-02`)* **Scoped commits of uncommitted work** (`4c73dd4`, `4f64808`, `8a1c134`, `cccaf53` + root protocol docs). | Completed with explicit user approval. | Temporary review zips, `git_diff.txt`, and `validation_agent_releases/` excluded. *(Optional: decide whether to push `master` to origin.)* |
+| **P2** | **Pin `transformers>=4.45.0,<4.50.0` in `deployment/gpu/requirements-gpu.txt`** (pending approval). | Confirm compatibility with `vllm==0.7.3` dependency constraints. | Prevents `transformers 5.x` startup crash observed in Colab L4 runs. |
+| **P3** | **Sync local hardened files to Colab / Drive target** (Stage 1: 6 files; Stage 2A: 4 files; updated `scripts/capture_real_gpu.py`) and fix the `2` Ruff `I001` + `5` formatting issues noted on the Drive backup. | User approval for Drive sync. | Reconciles Drive backup (`235` files) with local HEAD + working tree. |
+| **P4** | **Run Python `3.12.3` verification on Colab** (Ruff lint/format, full backend `pytest`, `validation_agent/tests/`, `eval-run-e` regression on archived L4 Run E JSON). | P3. | Upgrades Stage 1 & Stage 2A from L2 (Py `3.13.3`) to L4 (Py `3.12.3`). |
+| **P5** | **Execute Stage 0A — Read-only `vllm==0.7.3` source inspection** on Colab (`/content/aipi-gpu312/bin/python`). | Access to Colab env with `vllm==0.7.3` installed. | Inspect exact `request_queue_time_seconds`, `time_in_queue`, preemption requeue behavior, labels, and buckets. |
+
+---
+
+## 2. Pending Implementation & Integration Work
+
+1. **Enable client-side streaming TTFT/TPOT/E2E capture in `scripts/run_real_gpu_optimization_experiment.py`:**
+   - Currently `ttft_ms`, `tpot_ms`, and `e2e_latency_*` are `UNAVAILABLE` in Run F's comparison table (`COLAB_L4_LIVE_VALIDATION_SUMMARY.md`).
+2. **Import/mirror validated L4 evidence artifacts into local repo (`data/traces/` or referenced manifest)** if portfolio reproducibility requires local inspection (without overwriting historical T4 rows in `backend/ai_perf_intel.db`).
+3. **Reconcile stale documentation:**
+   - Update `docs/IMPLEMENTATION_PLAN.md` (currently shows Steps 5–7 as `Planned`).
+   - Update `docs/LIMITATIONS.md` and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` to cross-reference the `2027-01-02` L4 live runs accurately while keeping T4 historical caveats intact.
+4. **Decide on local Python `3.12` venv alignment:**
+   - Local Windows `backend\.venv` and `.venv` are currently Python `3.13.3` while policy requires Python `3.12`. Recreate only after explicit user approval.
+5. **NCU multi-kernel aggregation design (future Stage 2B):**
+   - Requires verified kernel execution-order, CUDA stream, and NCU replay-pass metadata before lifting `multi_kernel_aggregation_disabled_missing_execution_evidence`.
+6. **Optional statistical enhancement:**
+   - Evaluate paired/block-aware statistical comparison for counterbalanced sequential blocks (`ABBA`/`BAAB`), currently using unpaired Welch's t-test.
+
+---
+
+## 3. Pending GPU Experiments & Validation (L5 / L6)
+
+1. **Run F follow-up with higher repetition count (e.g., `5–7` trials/config) + streaming latency capture:**
+   - Narrow overlapping 95% Welch t-CIs on `gpu-memory-utilization 0.25 → 0.50` (currently `INCONCLUSIVE`, `+3.30%` req/s, `+1.85%` tok/s, `QUALITY_PASS`).
+2. **Positive preemption Run B (`preemption_delta > 0`):**
+   - Requires larger KV-per-token model or higher token load than `c=64, P=2048, O=512` at `--gpu-memory-utilization 0.25` on L4 to validate `Rule A` positive path on real hardware.
+3. **Real-GPU compute / Tensor Core profiler feasibility study (L4 SM `8.9`):**
+   - Identify valid NCU counters distinguishing SM activity `%`, Tensor Core cycle activity, and achieved FLOP/s (leaving `GPU_COMPUTE_SATURATION` as `INSUFFICIENT_EVIDENCE` until validated).
+4. **End-to-end Run C → `ncu_importer.py` → `Rule C` verification:**
+   - Verify single-kernel canonical `dram_bandwidth_achieved_gbps` import + sourced `THEORETICAL` L4 `peak_memory_bandwidth_gbps` (`300 GB/s` GDDR6) inside an isolated SQLite DB.
+5. **Cross-hardware / cross-session validation:**
+   - Beyond single-session T4 (`vLLM 0.34.0`) and L4 (`vLLM 0.7.3`) runs (e.g., A100/H100 when available).
+
+---
+
+## 4. Technical Blockers & Approvals Needed
+
+- **No physical NVIDIA GPU locally** (Windows CPU-only host); L4/GPU runs require Google Colab or a rented Linux CUDA host.
+- **Google Drive raw evidence root** (`G:\My Drive\AIPI\validation_runs\`) is outside this repository workspace and not directly verified in this local session.
+- **Explicit user approval required before:** Git commits/pushes, dependency changes/pinning, recreating venvs on Python `3.12`, syncing files to Google Drive, persistent DB writes, or launching live GPU workloads.
+- **Root cleanup decision pending:** Whether to keep or remove temporary untracked review archives (`aipi-prompt-07-*-review.zip`, `git_diff.txt`, `validation_agent_releases/`).
+
+---
+
+## 5. Deferred Non-MVP Scope
+
+Per `AGENTS.md`: authentication, multi-tenancy, billing, remote customer-side agent, and TGI/Ollama/SGLang adapters remain intentionally deferred.

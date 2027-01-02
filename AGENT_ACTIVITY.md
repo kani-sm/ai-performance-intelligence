@@ -1,0 +1,85 @@
+# AI Performance Intelligence — Agent Activity Log
+
+> **Rule:** Record every meaningful primary-agent and subagent execution chronologically with verified commands, files touched, actual test outcomes, problems, and handover status. Never fabricate results.
+
+---
+
+## Session Entry — `2027-01-02` (Scoped Git Commits of Code, Tests & Documentation)
+
+- **Agent ID / Role:** Primary Agent (Antigravity)
+- **Assigned Objective:** User approved committing all code, test, and documentation changes in scoped commits (excluding temp review zips, `git_diff.txt`, and `validation_agent_releases/`).
+- **Pre-Commit Checks:**
+  - Verified `git diff --name-only` and `git ls-files --others --exclude-standard`.
+  - Ran secret regex scan across all staged code, test, and documentation files (`0` secrets matched).
+- **Commits Created on `master`:**
+  - `4c73dd4` — `Harden experimentation provenance, alias conflict checks, and measured-only acceptance` (`5` files, `+1,368 / -66`).
+  - `4f64808` — `Stage 1: Harden Prometheus histogram units, window checks, and Run E diagnostics` (`6` files, `+1,932 / -193`).
+  - `8a1c134` — `Stage 2A: Add strict NCU DRAM bandwidth importer, Rule C guard, and L4 capture tooling` (`6` files, `+3,487 / -14`).
+  - `cccaf53` — `Add L4 validation plan, gap analysis, and live Colab summary docs` (`3` files, `+469`).
+  - *(Immediately following commit)* — Mandatory project progress & multi-agent documentation protocol (`PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `DECISIONS.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`).
+- **Files Excluded (Left Untracked):** `aipi-prompt-07-*-review.zip`, `git_diff.txt`, `validation_agent_releases/`.
+- **Problems Encountered:** Initial sandboxed `git add`/`git commit` failed with `.git/index.lock: Permission denied`; retried outside sandbox with identical tool summary (exit `0`).
+- **Handover Status:** Complete (local commits only; **not** pushed to remote).
+
+---
+
+## Session Entry — `2027-01-02` (Documentation Protocol Bootstrap)
+
+- **Agent ID / Role:** Primary Agent (Antigravity)
+- **Assigned Objective:** Implement the Mandatory Project Progress & Multi-Agent Documentation Protocol by creating persistent root documentation files (`PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `DECISIONS.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`) grounded strictly in actual repository inspection.
+- **Work Completed:**
+  - Inspected live Git state (`branch`, `HEAD`, `git status --short`, `git log --oneline -n 30`, `git diff --stat`).
+  - Inspected repository layout (`docs/`, `data/`, `artifacts/colab_experiments/`, `backend/alembic/versions/`, `backend/app/`, `backend/tests/`, `frontend/src/`, `scripts/`, `deployment/gpu/`, `validation_agent/`).
+  - Read `backend/pyproject.toml`, `frontend/package.json`, `deployment/gpu/requirements-gpu.txt`, `validation_agent/README.md`, `validation_agent/config/colab_gpu_py312.json`, `POST_IMPORT_DATABASE_AUDIT.md`, `docs/INDEPENDENT_AUDIT_REPORT.md`, `docs/LIMITATIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/INTELLIGENCE_ENGINE_VALIDATION_REPORT.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`, `docs/REAL_GPU_VALIDATION_GAP_ANALYSIS.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_PLAN.md`, and untracked `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`.
+  - Inspected `backend/ai_perf_intel.db` strictly read-only (`file:backend/ai_perf_intel.db?mode=ro`).
+  - Checked local tool/venv versions (`backend\.venv\Scripts\python.exe`, `.venv\Scripts\python.exe`, `pytest`, `ruff`, `node`, `npm`, `pip list --format=freeze`).
+  - Created all 5 mandatory root documentation files capturing actual repo state, validation levels (L1–L6), T4 & documented L4 runs, Python `3.12` vs. local `3.13.3` discrepancy, decisions, and next steps.
+- **Files Created:**
+  - `PROJECT_PROGRESS.md`
+  - `CURRENT_STATE.md`
+  - `DECISIONS.md`
+  - `NEXT_STEPS.md`
+  - `AGENT_ACTIVITY.md`
+- **Files Modified / Deleted:** None (zero application code, test, dependency, migration, or database changes).
+- **Commands Executed (all read-only):**
+  - `git status --short; git branch --show-current; git rev-parse HEAD; git log --oneline -n 30; git diff --stat` → exit `0` (`master`, `7c4aa0b829691fa290e1a7ff4ddac026d6571763`, `14` modified files `+4380/-273`, `12` untracked entries).
+  - Directory listings (`Get-ChildItem`) for root, `docs/`, `data/`, `artifacts/`, `backend/alembic/versions/`, `validation_agent/`, `backend/app/`, `backend/tests/`, `frontend/src/`, `scripts/`, `deployment/` → exit `0`.
+  - Version checks → `backend\.venv`: `Python 3.13.3`, `pytest 8.4.2`, `ruff 0.17.8`; root `.venv`: `Python 3.13.3`; `node v26.15.1`, `npm 11.21.3`; `backend\ai_perf_intel.db`: `42,692,608` bytes.
+  - `backend\.venv\Scripts\python.exe -m pip list --format=freeze` → exit `0`.
+  - Read-only SQLite script (`file:backend/ai_perf_intel.db?mode=ro`) → exit `0` (`integrity=ok`, `fk_check=[]`, `alembic_version=0005_experimentation_and_quality`, `11` app tables, `7` runs, `61,486` samples: `61,472 MEASURED` / `14 UNAVAILABLE`, `7` findings).
+- **Tests Performed:** None in this documentation-only session. *(Most recent prior verified runs recorded in `PROJECT_PROGRESS.md` and `docs/INDEPENDENT_AUDIT_REPORT.md`.)*
+- **Problems Encountered:**
+  - Initial inline `python -c` quote escaping failed in PowerShell (`Command exited with code 1`); re-ran cleanly via PowerShell here-string piped to `python.exe -` (exit `0`).
+  - Noted discrepancy between protocol constraint (**Python `3.12`**) and local Windows venvs (**Python `3.13.3`**) — documented without altering environments.
+  - Noted untracked `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md` references Google Drive artifacts outside this workspace; labeled transparently as documented externally rather than locally re-hashed.
+- **Handover Status:** Complete. Zero unapproved mutations performed. Next recommended step: clean single-pass full backend `pytest` + Ruff check/format + `validation_agent/tests/` check (see `NEXT_STEPS.md`).
+
+---
+
+## Historical Summary of Prior Session Activities (Backfilled From Verified Repo Records & Git History)
+
+| Period | Agent / Context | Objective & Summary | Verified Outcome / Status |
+| --- | --- | --- | --- |
+| `2026-12` | Primary Agent (Steps 0–7) | Established `AGENTS.md`, built backend/DB/migrations (`0001`–`0005`), Measurement/Intelligence/Experimentation Engines, sequential single-GPU runner, 4-page React dashboard, and Step 7 audit (`852a29b`..`9452604`). | Committed on `master`. Step 7 audit (`2026-12-29`): backend `107 passed, 1 warning in 26.54s`, Ruff clean, frontend `tsc` exit `0`, Vitest `3 passed`, Vite build exit `0`, live browser QA passed (`final_step_52.png`, `final_step_75.png` in conversation artifacts). |
+| `2026-12` | Browser Subagent (`Dashboard Visual QA Auditor`, `ad859f94-6e2c-4c7e-861f-af3e4bd8ba19`) | Visual QA of 4-page React dashboard against live FastAPI backend on `:8000` with T4 DB data. | Completed; artifacts saved (`final_step_52.png`, `final_step_75.png`). |
+| `2027-01-02` | AIPI Validation Agent build (`7c4aa0b`) | Added `validation_agent/` (Stages 1–6, 48 files, `+13,297` lines) + Colab preflight guide. | Committed on `master`; self-tests not re-run in this local session. |
+| `2027-01-02` (earlier uncommitted) | Primary Agent (Prompts `07.5`–`07.11`, Stage 1, Stage 2A, `capture_real_gpu.py` recovery) | Implemented provenance/alias/SQLite guards, Run E false-positive fixes, Stage 1 histogram & scheduler hardening, Stage 2A strict NCU importer & Rule C guard, and recovered `scripts/capture_real_gpu.py`. | Uncommitted in working tree. Previously verified on Windows Py `3.13.3`: Stage 1 focused `38 passed`, full backend `135 passed` (pre-Stage 2A); Stage 2A `test_ncu_importer.py` `6 passed`, targeted regression `36 passed`. Full post-Stage 2A run pending. |
+| `2027-01-02` | Google Colab L4 Validation Sessions (recorded in `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`) | CPU/L4 preflights, static checks, live co-location, Run E negative control, Run C NCU DRAM BW, Run B low/high KV pressure, Run F sequential experiment (`gpu-memory-utilization 0.25 → 0.50`). | Documented in untracked `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`; raw artifacts reside on Google Drive (`/content/drive/MyDrive/AIPI/validation_runs/`). Run F outcome: `INCONCLUSIVE` (`QUALITY_PASS`). |
+
+---
+
+## Subagent Reporting Template (Mandatory for Future Delegations)
+
+Every subagent must return:
+1. Assigned objective
+2. Implementation performed
+3. Files modified
+4. Architectural implications
+5. Commands executed
+6. Tests performed
+7. Exact test results (collected / passed / failed / skipped / duration / warnings)
+8. Known limitations
+9. Outstanding issues
+10. Recommended next steps
+
+Only the **primary agent** consolidates subagent reports and writes to the 5 shared root documentation files to avoid concurrent write conflicts.
