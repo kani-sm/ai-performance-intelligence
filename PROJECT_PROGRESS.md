@@ -108,6 +108,27 @@ Summarized from [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](file:///c:/ai-performance-
 
 ---
 
+### 2027-01-02 — P2 `transformers` Pin & Stale Documentation Reconciliation
+
+- **P2 (`deployment/gpu/requirements-gpu.txt`):** Pinned `transformers>=4.45.0,<4.50.0` for `vllm==0.7.3` to prevent `transformers 5.x` from removing `all_special_tokens_extended` and crashing startup (observed in `2027-01-02` Colab L4 runs).
+- **Reconciled stale docs** (preserving historical T4 / Step 7 records transparently):
+  - `docs/IMPLEMENTATION_PLAN.md` — updated all phases through `7c4aa0b`, `6f159f3`, Stage 1/2A, and `2027-01-02` L4 live runs.
+  - `docs/LIMITATIONS.md` — added Section 5 summarizing resolved vs. still-open items post-`2027-01-02` L4 runs.
+  - `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` — added Section 8 Run F addendum (`REAL_GPU_SEQ_20270102T103420Z_b2cc97`, `INCONCLUSIVE`, `QUALITY_PASS`).
+- **Verified `backend/tests/test_gpu_deployment_helpers.py`:** see exact run output in `AGENT_ACTIVITY.md`.
+
+### 2027-01-02 — P0 Clean Full-Suite Verification & Ruff Cleanup (Windows Python `3.13.3`, Uncommitted)
+
+- **Backend full pytest suite:** `backend\.venv\Scripts\python.exe -m pytest backend/tests -ra` → **`144 passed, 1 warning in 29.87s`** (`26` modules; single `StarletteDeprecationWarning` for `httpx` vs `httpx2`).
+- **`validation_agent` full pytest suite:** `backend\.venv\Scripts\python.exe -m pytest validation_agent/tests -ra` → **`106 passed in 6.63s`** (`16` modules).
+- **Ruff check / format findings & fix:**
+  - `validation_agent/`: `All checks passed!`; `46 files already formatted`.
+  - `backend/` + `scripts/`: initial check found `3` lint notices (`1 I001`, `2 ISC004`) and formatting drift solely inside `scripts/capture_real_gpu.py` (`88` other files already formatted).
+  - Fixed the `2 ISC004` implicit string concatenations (parenthesized), sorted imports (`ruff check --select I --fix`), and formatted (`ruff format`).
+  - Re-verified: `ruff check backend scripts` → **`All checks passed!`**, `ruff format --check backend scripts` → **`89 files already formatted`**.
+  - Re-ran tests touching `scripts/capture_real_gpu.py` (`test_l4_validation_readiness.py`, `test_trace_capture_and_import.py`) → **`19 passed, 1 warning in 1.19s`**.
+- **Working tree state (uncommitted):** `scripts/capture_real_gpu.py` + updated root protocol docs. *(Note: local venv is Python `3.13.3`; Colab Python `3.12.3` verification remains pending under **P4**.)*
+
 ### 2027-01-02 — Documentation Protocol Established
 
 - Created mandatory persistent project documentation in repository root:

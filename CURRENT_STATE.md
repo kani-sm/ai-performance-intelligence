@@ -1,9 +1,9 @@
 # AI Performance Intelligence — Current State Snapshot
 
-**Snapshot Timestamp:** `2027-01-02T16:33+05:30`
+**Snapshot Timestamp:** `2027-01-02T16:49+05:30`
 **Repository:** `C:\ai-performance-intelligence` (`https://github.com/kani-sm/ai-performance-intelligence`)
-**Branch / HEAD:** `master` @ `cccaf53` (`Add L4 validation plan, gap analysis, and live Colab summary docs`) — followed immediately by the commit adding these 5 root documentation files.
-**Working Tree:** **CLEAN of code/test/doc edits** once the 5 root protocol docs are committed. Only local temporary/release archives remain untracked (`aipi-prompt-07-*-review.zip`, `git_diff.txt`, `validation_agent_releases/`).
+**Branch / HEAD:** `master` @ `6f159f3` (synced with `origin/master` as of last push)
+**Working Tree:** **CLEAN of code/test/doc edits** once the P0/P2/doc-reconciliation commit lands (temporary review zips, `git_diff.txt`, and `validation_agent_releases/` remain intentionally untracked).
 
 ---
 
@@ -36,7 +36,7 @@
 | **Experimentation Engine & Quality Gate** (`backend/app/experimentation/`) | Hardened (`4c73dd4`) | **L5 (partial)** | L4 Run F executed `6/6` sequential counterbalanced trials (`gpu-memory-utilization 0.25 → 0.50`) + `aipi_eval_v1` (`QUALITY_PASS`). Outcome: **`INCONCLUSIVE`** (overlapping 95% Welch t-CIs). Measured-only / unknown-provenance / alias-conflict hardening committed in `4c73dd4` (L2 on Py `3.13.3`). |
 | **Sequential Single-GPU Experiment Runner** (`scripts/run_real_gpu_optimization_experiment.py`) | Implemented | **L5** | Executed cleanly on Colab L4 (`l4_live_run_f_20270102T103343Z`), including verified process-group shutdowns. Streaming TTFT/TPOT capture not yet enabled inside this runner. |
 | **4-Page React Dashboard** (`frontend/src/`) | Complete | **L3** | `15` files under `frontend/src`. Built, unit-tested (`3 passed`), and browser-QA'd on 2026-12-29 against live T4 DB. Not re-tested in 2027-01-02 session. |
-| **Validation Agent** (`validation_agent/`) | Committed (`7c4aa0b`) | **L4 / L5** *(reported)* | Used in 2027-01-02 Colab CPU & L4 preflight/static/live runs per `COLAB_L4_LIVE_VALIDATION_SUMMARY.md`. Self-tests (`16` modules) were not re-executed in this local session. |
+| **Validation Agent** (`validation_agent/`) | Committed (`7c4aa0b`) | **L4 / L5** *(reported)* | Self-tests verified locally `2027-01-02` (`106 passed in 6.63s`, Ruff clean `46/46` on Windows Py `3.13.3`). Also used in `2027-01-02` Colab CPU & L4 runs per `COLAB_L4_LIVE_VALIDATION_SUMMARY.md`. |
 | **Stage 0A (`vllm==0.7.3` queue-time source inspection)** | Not started | **—** | Requires live inspection inside Colab Python `3.12.3` environment. |
 | **Commercial / Multi-Tenant SaaS & Extra Adapters** | Intentionally deferred | **—** | Out of MVP scope per `AGENTS.md` (no auth, multi-tenancy, billing, remote agent, TGI, Ollama, SGLang). |
 
@@ -101,16 +101,14 @@
 
 ## 6. Known Limitations, Discrepancies & Unverified Items
 
-1. **Stale documentation files:**
-   - `docs/IMPLEMENTATION_PLAN.md` still lists Steps 5–7 as `Planned`.
-   - `docs/LIMITATIONS.md` and `docs/INDEPENDENT_AUDIT_REPORT.md` reflect the `2026-12-29` snapshot (before `2027-01-02` L4 runs and uncommitted Stage 1/2A).
-   - `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` reflects the pre-Colab local CPU-only state.
-2. **Drive vs. local source drift:** `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md` notes the Google Drive backup (`235` files) still lacks local Stage 1, Stage 2A, and `ncu --csv` preamble-skip updates, and had `2` Ruff `I001` + `5` formatting issues.
+1. **Drive vs. local source drift:** `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md` notes the Google Drive backup (`235` files) still lacks local Stage 1, Stage 2A, and `ncu --csv` preamble-skip updates, and had `2` Ruff `I001` + `5` formatting issues.
+2. **Stale docs reconciled (`2027-01-02`):** `docs/IMPLEMENTATION_PLAN.md`, `docs/LIMITATIONS.md`, and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` have been updated with `2027-01-02` L4 addendum notes while preserving historical T4 / Step 7 records. (`docs/INDEPENDENT_AUDIT_REPORT.md` remains an immutable point-in-time `2026-12-29` Step 7 snapshot.)
 3. **Large raw L4 artifacts remain on Google Drive (SHA-256 verified):** `69` compact reports/CSVs/manifests (`239,183` bytes) are archived in `data/validation_runs_l4_20270102/`; the `23` large raw JSON/DB/log files (`195,539,392` bytes) on `G:\My Drive\AIPI\validation_runs\` are SHA-256-indexed in `data/validation_runs_l4_20270102/SHA256_MANIFEST.json` (`secret_scan_hits: 0`).
-4. **Testing gaps:**
-   - Full backend `pytest` suite has **not** been re-run as a single pass after adding Stage 2A (`test_ncu_importer.py`, updated `test_l4_validation_readiness.py`).
-   - `validation_agent/tests/` (16 modules from `7c4aa0b`) were **not** executed in this session.
-   - `transformers>=4.45.0,<4.50.0` pin discovered during L4 runs is not yet recorded in `deployment/gpu/requirements-gpu.txt`.
+4. **Testing & verification status (updated `2027-01-02`, Windows Python `3.13.3`):**
+   - Full `backend/tests` (`26` modules): **`144 passed, 1 warning in 29.87s`** (run immediately before the formatting/parenthesis-only Ruff fix in `scripts/capture_real_gpu.py`; the `2` affected test modules were re-run post-fix: **`19 passed, 1 warning in 1.19s`**).
+   - Full `validation_agent/tests` (`16` modules): **`106 passed in 6.63s`**.
+   - Ruff lint & format: `backend/` + `scripts/` **`89 files already formatted`**, `validation_agent/` **`46 files already formatted`**.
+   - **Still pending:** Colab Python `3.12.3` re-verification (**P4**). (`transformers>=4.45.0,<4.50.0` pin added to `deployment/gpu/requirements-gpu.txt` under **P2**.)
 5. **Scientific / experimental gaps:**
    - No real positive preemption trace (`preemption_delta > 0`) yet — Rule A positive path remains L2 only.
    - No validated real-GPU FLOP/s or Tensor Core throughput counters — `GPU_COMPUTE_SATURATION` remains `INSUFFICIENT_EVIDENCE`.

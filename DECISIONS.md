@@ -65,9 +65,9 @@
 - **Decision:** Keep **Python `3.12`** as the mandatory runtime version for AIPI implementation and real-GPU validation (matching Colab `3.12.3` and `deployment/gpu/requirements-gpu.txt`). Do not upgrade the project to Python `3.13` without explicit approval.
 - **Open note:** Local Windows venvs (`backend/.venv`, `.venv`) currently run Python `3.13.3`; they remain untouched until the user explicitly approves recreating them on Python `3.12`.
 
-## DEC-016 — Pinning `transformers>=4.45.0,<4.50.0` for `vllm==0.7.3` (Observed, Pending Repo Pin)
-- **Status:** Observed/applied in Colab L4 runtime (`2027-01-02`), **not yet added to `deployment/gpu/requirements-gpu.txt`**.
-- **Rationale:** `uv` resolved `transformers==5.27.1`, removing `all_special_tokens_extended` and breaking `vllm==0.7.3` startup.
+## DEC-016 — Pinning `transformers>=4.45.0,<4.50.0` for `vllm==0.7.3`
+- **Status:** **Implemented (`2027-01-02`)** in `deployment/gpu/requirements-gpu.txt`.
+- **Rationale:** `uv` resolved `transformers==5.27.1`, removing `all_special_tokens_extended` and breaking `vllm==0.7.3` startup during Colab L4 runs.
 
 ## DEC-017 — Intentional MVP Non-Goals
 - **Decision:** Do **not** implement TGI, Ollama, or SGLang adapters, authentication, multi-tenancy, billing, or customer-side remote agents in the initial release.

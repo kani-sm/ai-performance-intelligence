@@ -4,6 +4,41 @@
 
 ---
 
+## Session Entry — `2027-01-02` (P2 `transformers` Pin, Doc Reconciliation & Commit/Push)
+
+- **Agent ID / Role:** Primary Agent (Antigravity)
+- **Assigned Objective:** User approved **P2** (`transformers>=4.45.0,<4.50.0` pin), reconciling stale docs (`IMPLEMENTATION_PLAN.md`, `LIMITATIONS.md`, `REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`), and committing/pushing alongside the P0 `scripts/capture_real_gpu.py` Ruff fix and protocol docs.
+- **Files Modified:**
+  - `deployment/gpu/requirements-gpu.txt` (`transformers>=4.45.0,<4.50.0` added)
+  - `docs/IMPLEMENTATION_PLAN.md`, `docs/LIMITATIONS.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`
+  - `scripts/capture_real_gpu.py` (P0 Ruff cleanup carried into this commit)
+  - `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`
+- **Tests Performed (Windows Python `3.13.3`):**
+  - `backend\.venv\Scripts\python.exe -m pytest backend/tests/test_gpu_deployment_helpers.py -ra` → **`4 passed, 1 warning in 0.38s`** (`StarletteDeprecationWarning`).
+- **Handover Status:** Committed and pushed to `origin/master`.
+
+---
+
+## Session Entry — `2027-01-02` (P0 Full-Suite Verification & `capture_real_gpu.py` Ruff Cleanup)
+
+- **Agent ID / Role:** Primary Agent (Antigravity)
+- **Assigned Objective:** Execute **P0** from `NEXT_STEPS.md`: full `backend/tests` pytest suite, full `validation_agent/tests` pytest suite, and Ruff lint/format checks across `backend/`, `scripts/`, and `validation_agent/`.
+- **Commands & Exact Results (Windows Python `3.13.3`, `pytest 8.4.2`, `ruff 0.17.8`):**
+  - `backend\.venv\Scripts\python.exe -m pytest backend/tests -ra` → **`144 passed, 1 warning in 29.87s`** (`StarletteDeprecationWarning`).
+  - `backend\.venv\Scripts\python.exe -m pytest validation_agent/tests -ra` → **`106 passed in 6.63s`**.
+  - `backend\.venv\Scripts\python.exe -m ruff check validation_agent` → **`All checks passed!`**.
+  - `backend\.venv\Scripts\python.exe -m ruff format --check validation_agent` → **`46 files already formatted`**.
+  - Initial `ruff check backend scripts` → **`3` errors** in `scripts/capture_real_gpu.py` (`1 I001`, `2 ISC004`); initial `ruff format --check backend scripts` → `1 file would be reformatted, 88 files already formatted`.
+  - After parenthesizing the `2 ISC004` string literals + `ruff check --select I --fix` + `ruff format` on `scripts/capture_real_gpu.py`:
+    - `ruff check backend scripts` → **`All checks passed!`**.
+    - `ruff format --check backend scripts` → **`89 files already formatted`**.
+    - `pytest backend/tests/test_l4_validation_readiness.py backend/tests/test_trace_capture_and_import.py -ra` → **`19 passed, 1 warning in 1.19s`**.
+- **Files Modified:** `scripts/capture_real_gpu.py`, `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`.
+- **Database / Dependencies / Git:** Untouched (zero commits, pushes, installs, or DB edits).
+- **Handover Status:** P0 complete locally (Python `3.13.3`). Ready for user approval to commit/push the Ruff fix + docs, and to proceed to **P2** (`transformers>=4.45.0,<4.50.0` pin in `deployment/gpu/requirements-gpu.txt`).
+
+---
+
 ## Session Entry — `2027-01-02` (Compact L4 Validation Bundle & Push to `origin/master`)
 
 - **Agent ID / Role:** Primary Agent (Antigravity)

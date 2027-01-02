@@ -30,3 +30,18 @@ This document records verified technical, experimental, and architectural limita
 - Supported adapters: `synthetic`, `openai_compatible`, and `vllm` only (no TGI, Ollama, or SGLang).
 - No automatic restarts or modifications of external/production inference servers.
 - Not production-hardened for public multi-tenant exposure.
+
+---
+
+## 5. `2027-01-02` Update — Google Colab NVIDIA L4 Live Validation Status
+
+Sections 1–3 above preserve the `2026-12-29` Step 7 audit snapshot for historical traceability. Subsequent live runs executed on Google Colab **NVIDIA L4** (`SM 8.9`, `vLLM 0.7.3`, Python `3.12.3`) are summarized in [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](./COLAB_L4_LIVE_VALIDATION_SUMMARY.md) with compact artifacts and SHA-256 pointers in `data/validation_runs_l4_20270102/`:
+
+- **Resolved since Step 7:** Live L4 Run E negative control (`0` false positives → `NEGATIVE_CONTROL_PARTIAL_EVIDENCE`), live L4 Run C `ncu` DRAM bandwidth capture (`238.59–244.19 GB/s` BF16 GEMV), live L4 Run B high-pressure KV test (`kv_max = 97.83%–99.02%`), and live sequential single-dimension Run F (`gpu-memory-utilization 0.25 → 0.50`, `6/6` trials, paired `aipi_eval_v1` `QUALITY_PASS`, outcome **`INCONCLUSIVE`** due to overlapping 95% Welch t-CIs).
+- **Still open after `2027-01-02` L4 runs:**
+  - `backend/ai_perf_intel.db` still contains only historical Tesla T4 / `vLLM 0.34.0` records (L4 runs used isolated Drive DBs).
+  - Positive preemption trace (`preemption_delta > 0`) still not captured (L4 Run B high-pressure also had `preemption_delta = 0.0`).
+  - Validated SM/Tensor Core achieved FLOP/s counters remain unavailable (`GPU_COMPUTE_SATURATION` returns `INSUFFICIENT_EVIDENCE`).
+  - Run F comparison table lacks client-side streaming TTFT/TPOT/E2E latency CIs and uses unpaired Welch's t-test even for counterbalanced sequential blocks.
+  - Multi-kernel NCU canonical aggregation remains disabled in `ncu_importer.py` until execution-order/stream/replay-pass evidence exists.
+  - Stage 1, Stage 2A, and `capture_real_gpu.py` updates are verified locally on Windows Python `3.13.3` only; Colab Python `3.12.3` verification remains pending.

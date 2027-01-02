@@ -177,3 +177,16 @@ python scripts/run_real_gpu_optimization_experiment.py plan \
 - **Achieved DRAM bandwidth:** Not available via NVML activity percentages; remains `UNAVAILABLE` unless valid profiler counters are collected.
 - **Quality dataset scope:** `aipi_eval_v1` (15 deterministic probes) detects gross regressions only and does **not** measure general LLM quality.
 - **Next required action:** Provision or connect a rented Linux NVIDIA GPU host, run Steps B–C above, and update this report with the real `MEASURED` baseline vs. candidate comparison, quality gate result, and persisted outcome ID.
+
+---
+
+## 8. `2027-01-02` Addendum — Google Colab NVIDIA L4 Sequential Run F Executed
+
+Sections 1–7 above preserve the original Prompt 05.1/05.2 local CPU-only Windows status. A live sequential single-dimension optimization experiment was subsequently executed on **Google Colab NVIDIA L4** (see [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](./COLAB_L4_LIVE_VALIDATION_SUMMARY.md) and `data/validation_runs_l4_20270102/SHA256_MANIFEST.json`):
+
+- **Experiment / Outcome ID (isolated `l4_run_f.db` on Google Drive):** `REAL_GPU_SEQ_20270102T103420Z_b2cc97` (`ace5e24d-7ca8-43a2-9486-b1e4e80e84f5`) / outcome `34fac0ea-eaf6-4672-8c21-70f802ca9948`.
+- **Environment:** `NVIDIA L4` (`GPU-54348f61-5b91-191d-8a03-5c95fa9cbe1b`, `SM 8.9`, `22.494 GB`), `vLLM 0.7.3`, `Qwen/Qwen2.5-1.5B-Instruct` (`989aa7980e4cf806f80c7fef2b1adb7bc71aa306`), BF16, `P=2048, O=512, c=64`.
+- **Single-dimension change:** `--gpu-memory-utilization`: `0.25` → `0.50` (`config_verification_status: VERIFIED`, `6/6` counterbalanced sequential trials, `simultaneous_paired_trials: false`).
+- **Paired quality evaluation (`aipi_eval_v1`, 15 probes, `MEASURED`):** `VERIFIED` / `QUALITY_PASS` (`task_accuracy = 0.7333`, `exact_match = 0.5556`, `token_f1 = 0.6597`, `json_validity = 1.0`, Δ `0.0` across all metrics). Raw quality probe outputs are archived under `data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/opt_experiments/REAL_GPU_SEQ_20270102T103420Z_b2cc97/`.
+- **Final decision:** **`INCONCLUSIVE`** (`MEASURED`) — Welch's 95% t-CIs overlapped across `3` vs. `3` trials (`requests_per_sec`: `4.109` → `4.245`, `+3.30%`; `output_tokens_per_sec`: `430.96` → `438.94`, `+1.85%`).
+- **Remaining gaps:** Increase repetition count (`5–7` trials/config) to narrow CIs, and enable client-side streaming TTFT/TPOT/E2E latency capture inside `run_real_gpu_optimization_experiment.py`. Historical `backend/ai_perf_intel.db` (Tesla T4 / `vLLM 0.34.0`) was not modified.

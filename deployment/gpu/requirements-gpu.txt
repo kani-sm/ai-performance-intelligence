@@ -10,6 +10,9 @@
 # Install inside an isolated venv via deployment/gpu/setup.sh.
 
 vllm==0.7.3
+# Pin transformers <4.50 to avoid transformers 5.x removing all_special_tokens_extended
+# and breaking vLLM 0.7.3 startup (observed on Colab L4, 2027-01-02).
+transformers>=4.45.0,<4.50.0
 nvidia-ml-py==12.560.30
 psutil==6.1.1
 httpx==0.28.1

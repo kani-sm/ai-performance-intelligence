@@ -1,7 +1,7 @@
 # AI Performance Intelligence — Next Steps & Roadmap
 
 **Last Updated:** `2027-01-02`
-**Baseline:** `master` @ `cccaf53` (`4c73dd4`, `4f64808`, `8a1c134`, `cccaf53`) + commit of the 5 root protocol documentation files.
+**Baseline:** `master` @ `6f159f3` (synced with `origin/master`) + uncommitted `scripts/capture_real_gpu.py` Ruff fix & updated root protocol docs.
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Priority | Task | Dependencies / Blockers | Notes |
 | --- | --- | --- | --- |
-| **P0** | **Run clean single-pass full backend `pytest` + Ruff check/format** covering Stage 2A (`test_ncu_importer.py` + `test_l4_validation_readiness.py` + all existing backend tests) and `validation_agent/tests/`. | None (local CPU-only). Note local venv is Python `3.13.3`, so record that explicitly. | Establishes fresh baseline after `4c73dd4`..`cccaf53` and `7c4aa0b`. |
-| **P1** | *(Done `2027-01-02`)* **Scoped commits of uncommitted work** (`4c73dd4`, `4f64808`, `8a1c134`, `cccaf53` + root protocol docs). | Completed with explicit user approval. | Temporary review zips, `git_diff.txt`, and `validation_agent_releases/` excluded. *(Optional: decide whether to push `master` to origin.)* |
-| **P2** | **Pin `transformers>=4.45.0,<4.50.0` in `deployment/gpu/requirements-gpu.txt`** (pending approval). | Confirm compatibility with `vllm==0.7.3` dependency constraints. | Prevents `transformers 5.x` startup crash observed in Colab L4 runs. |
+| **P0** | *(Done `2027-01-02`, Py `3.13.3`)* **Full backend `pytest` + `validation_agent/tests/` + Ruff check/format** | Completed locally (`backend`: `144 passed`, `validation_agent`: `106 passed`, post-fix `capture_real_gpu.py` tests: `19 passed`, Ruff clean `89/89` + `46/46`). | Uncommitted: `scripts/capture_real_gpu.py` Ruff fix + updated root docs. |
+| **P1** | *(Done `2027-01-02`)* **Scoped commits & push** (`4c73dd4`..`6f159f3` on `origin/master`). | Completed with explicit user approval. | Optional: approve commit/push of the P0 `scripts/capture_real_gpu.py` Ruff fix + doc updates. |
+| **P2** | *(Done `2027-01-02`)* **Pin `transformers>=4.45.0,<4.50.0` in `deployment/gpu/requirements-gpu.txt`** | Completed with user approval. | Prevents `transformers 5.x` startup crash observed with `vllm==0.7.3` in Colab L4 runs. |
 | **P3** | **Sync local hardened files to Colab / Drive target** (Stage 1: 6 files; Stage 2A: 4 files; updated `scripts/capture_real_gpu.py`) and fix the `2` Ruff `I001` + `5` formatting issues noted on the Drive backup. | User approval for Drive sync. | Reconciles Drive backup (`235` files) with local HEAD + working tree. |
 | **P4** | **Run Python `3.12.3` verification on Colab** (Ruff lint/format, full backend `pytest`, `validation_agent/tests/`, `eval-run-e` regression on archived L4 Run E JSON). | P3. | Upgrades Stage 1 & Stage 2A from L2 (Py `3.13.3`) to L4 (Py `3.12.3`). |
 | **P5** | **Execute Stage 0A — Read-only `vllm==0.7.3` source inspection** on Colab (`/content/aipi-gpu312/bin/python`). | Access to Colab env with `vllm==0.7.3` installed. | Inspect exact `request_queue_time_seconds`, `time_in_queue`, preemption requeue behavior, labels, and buckets. |
@@ -23,9 +23,7 @@
 1. **Enable client-side streaming TTFT/TPOT/E2E capture in `scripts/run_real_gpu_optimization_experiment.py`:**
    - Currently `ttft_ms`, `tpot_ms`, and `e2e_latency_*` are `UNAVAILABLE` in Run F's comparison table (`COLAB_L4_LIVE_VALIDATION_SUMMARY.md`).
 2. **Compact L4 evidence archived (`data/validation_runs_l4_20270102/`):** `69` compact files + `SHA256_MANIFEST.json` (hashing all `23` Drive files) committed locally and pushed to `origin/master`. Historical T4 rows in `backend/ai_perf_intel.db` remain untouched.
-3. **Reconcile stale documentation:**
-   - Update `docs/IMPLEMENTATION_PLAN.md` (currently shows Steps 5–7 as `Planned`).
-   - Update `docs/LIMITATIONS.md` and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` to cross-reference the `2027-01-02` L4 live runs accurately while keeping T4 historical caveats intact.
+3. *(Done `2027-01-02`)* **Reconciled stale documentation:** Updated `docs/IMPLEMENTATION_PLAN.md`, `docs/LIMITATIONS.md`, and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` (`docs/INDEPENDENT_AUDIT_REPORT.md` preserved as immutable `2026-12-29` Step 7 snapshot).
 4. **Decide on local Python `3.12` venv alignment:**
    - Local Windows `backend\.venv` and `.venv` are currently Python `3.13.3` while policy requires Python `3.12`. Recreate only after explicit user approval.
 5. **NCU multi-kernel aggregation design (future Stage 2B):**
