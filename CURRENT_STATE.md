@@ -1,9 +1,9 @@
 # AI Performance Intelligence — Current State Snapshot
 
-**Snapshot Timestamp:** `2027-01-02T16:49+05:30`
+**Snapshot Timestamp:** `2027-01-02T17:04+05:30`
 **Repository:** `C:\ai-performance-intelligence` (`https://github.com/kani-sm/ai-performance-intelligence`)
-**Branch / HEAD:** `master` @ `6f159f3` (synced with `origin/master` as of last push)
-**Working Tree:** **CLEAN of code/test/doc edits** once the P0/P2/doc-reconciliation commit lands (temporary review zips, `git_diff.txt`, and `validation_agent_releases/` remain intentionally untracked).
+**Branch / HEAD:** `master` @ `9f4f205` (synced with `origin/master`)
+**Working Tree:** **CLEAN of code/test/doc edits** once the Run F recomputation & regression-test commit lands (temporary review zips, `git_diff.txt`, and `validation_agent_releases/` remain intentionally untracked).
 
 ---
 
@@ -33,8 +33,8 @@
 | **Colab T4 Artifact Importer** (`colab_importer.py`) | Complete | **L3** | Imported 7 real T4 runs (`61,486` rows, idempotency verified, atomic rollback). |
 | **Intelligence Engine — Roofline** (`roofline.py`) | Complete | **L2** | Hand-calculated tests pass. Returns `UNAVAILABLE` on historical T4 DB (missing ModelSpec & T4 peak specs). |
 | **Intelligence Engine — 9 Diagnostic Rules** (`diagnostics.py`, `rules.py`, `scheduler_queuing.py`) | Hardened (`4f64808`, `8a1c134`) | **L5 (partial)** | L4 Run E: `0` false positives (`NEGATIVE_CONTROL_PARTIAL_EVIDENCE`). L4 Run B high-pressure: `KV_CACHE_PRESSURE` & `QUEUEING_AND_SCHEDULING_SATURATION` `DETECTED` 3/3 reps; `Rule A` negative path `NO_SIGNIFICANT_BOTTLENECK_DETECTED`; `Rule C` & `GPU_COMPUTE_SATURATION` & `CAPACITY_RELATED_SCHEDULER_QUEUING` `INSUFFICIENT_EVIDENCE`. Positive preemption (`preemption_delta > 0`), real achieved FLOP/s saturation, and Rule C end-to-end validation remain **unverified (not L6)**. |
-| **Experimentation Engine & Quality Gate** (`backend/app/experimentation/`) | Hardened (`4c73dd4`) | **L5 (partial)** | L4 Run F executed `6/6` sequential counterbalanced trials (`gpu-memory-utilization 0.25 → 0.50`) + `aipi_eval_v1` (`QUALITY_PASS`). Outcome: **`INCONCLUSIVE`** (overlapping 95% Welch t-CIs). Measured-only / unknown-provenance / alias-conflict hardening committed in `4c73dd4` (L2 on Py `3.13.3`). |
-| **Sequential Single-GPU Experiment Runner** (`scripts/run_real_gpu_optimization_experiment.py`) | Implemented | **L5** | Executed cleanly on Colab L4 (`l4_live_run_f_20270102T103343Z`), including verified process-group shutdowns. Streaming TTFT/TPOT capture not yet enabled inside this runner. |
+| **Experimentation Engine & Quality Gate** (`backend/app/experimentation/`) | Hardened (`4c73dd4`) | **L6 (negative/regression)** *(recomputed)* | Original Drive Run F row said `INCONCLUSIVE` due to stale pre-`07.9` `comparison.py`; read-only recomputation with current `comparison.py` (`2027-01-02`) yields **`REGRESSED`** (`tpot_ms`: `+17.39%`, non-overlapping 95% CI; `vram_used_mib`: `+90.90%`; `QUALITY_PASS`). Saved in `run_f_recomputed_comparison_current_code.json`. |
+| **Sequential Single-GPU Experiment Runner** (`scripts/run_real_gpu_optimization_experiment.py`) | Complete | **L5** | Executed cleanly on Colab L4 (`l4_live_run_f_20270102T103343Z`), including verified process-group shutdowns. **Confirmed `2027-01-02`:** client-side streaming TTFT/TPOT/E2E capture was already active (regression test added in `test_real_gpu_opt_script.py`). |
 | **4-Page React Dashboard** (`frontend/src/`) | Complete | **L3** | `15` files under `frontend/src`. Built, unit-tested (`3 passed`), and browser-QA'd on 2026-12-29 against live T4 DB. Not re-tested in 2027-01-02 session. |
 | **Validation Agent** (`validation_agent/`) | Committed (`7c4aa0b`) | **L4 / L5** *(reported)* | Self-tests verified locally `2027-01-02` (`106 passed in 6.63s`, Ruff clean `46/46` on Windows Py `3.13.3`). Also used in `2027-01-02` Colab CPU & L4 runs per `COLAB_L4_LIVE_VALIDATION_SUMMARY.md`. |
 | **Stage 0A (`vllm==0.7.3` queue-time source inspection)** | Not started | **—** | Requires live inspection inside Colab Python `3.12.3` environment. |
@@ -112,5 +112,5 @@
 5. **Scientific / experimental gaps:**
    - No real positive preemption trace (`preemption_delta > 0`) yet — Rule A positive path remains L2 only.
    - No validated real-GPU FLOP/s or Tensor Core throughput counters — `GPU_COMPUTE_SATURATION` remains `INSUFFICIENT_EVIDENCE`.
-   - `Run F` (`gpu-memory-utilization 0.25 → 0.50`) produced `INCONCLUSIVE` due to overlapping 95% Welch t-CIs across 3 vs. 3 trials and lacks streaming TTFT/TPOT/E2E latency comparisons inside `run_real_gpu_optimization_experiment.py`.
+   - `Run F` (`gpu-memory-utilization 0.25 → 0.50`): original Drive row reported `INCONCLUSIVE` due to stale pre-`07.9` `comparison.py`; recomputed with current `comparison.py` (`2027-01-02`) it reports **`REGRESSED`** (`tpot_ms` `67.17 → 78.84 ms`, `+17.39%`, non-overlapping 95% CI; `vram_used_mib` `+90.90%`; `ttft_ms` `-9.48%` inconclusive). Sync current `comparison.py` to Drive/Colab (`P3`).
    - Welch unpaired t-test is used even for counterbalanced sequential blocks (paired/block-aware analysis not implemented).

@@ -20,8 +20,9 @@
 
 ## 2. Pending Implementation & Integration Work
 
-1. **Enable client-side streaming TTFT/TPOT/E2E capture in `scripts/run_real_gpu_optimization_experiment.py`:**
-   - Currently `ttft_ms`, `tpot_ms`, and `e2e_latency_*` are `UNAVAILABLE` in Run F's comparison table (`COLAB_L4_LIVE_VALIDATION_SUMMARY.md`).
+1. *(Resolved `2027-01-02` — already active)* **Client-side streaming TTFT/TPOT/E2E capture in `scripts/run_real_gpu_optimization_experiment.py`:**
+   - Verified directly against `l4_run_f.db` that `VLLMAdapter._execute_single_request()` already streamed and persisted `MEASURED` `ttft_ms.*`, `tpot_ms.*`, `e2e_latency_ms.*`, and `gpu_vram_used_bytes`. Original Run F row showed `UNAVAILABLE` only because Drive ran pre-Prompt-`07.9` `comparison.py`. Recomputed artifact saved in `data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/run_f_recomputed_comparison_current_code.json` (`REGRESSED`). Regression test added to `backend/tests/test_real_gpu_opt_script.py`.
+   - Next action to close this on Colab is **P3** (sync latest `master` to Drive/Colab so live runs execute current `comparison.py`).
 2. **Compact L4 evidence archived (`data/validation_runs_l4_20270102/`):** `69` compact files + `SHA256_MANIFEST.json` (hashing all `23` Drive files) committed locally and pushed to `origin/master`. Historical T4 rows in `backend/ai_perf_intel.db` remain untouched.
 3. *(Done `2027-01-02`)* **Reconciled stale documentation:** Updated `docs/IMPLEMENTATION_PLAN.md`, `docs/LIMITATIONS.md`, and `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md` (`docs/INDEPENDENT_AUDIT_REPORT.md` preserved as immutable `2026-12-29` Step 7 snapshot).
 4. **Decide on local Python `3.12` venv alignment:**

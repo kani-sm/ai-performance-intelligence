@@ -260,3 +260,137 @@ def test_benchmark_run_id_is_deterministic_unique_and_within_limit() -> None:
     ids = [baseline_r1, baseline_r2, candidate_r1]
     assert all(len(run_id) == 36 for run_id in ids)
     assert len(set(ids)) == len(ids)
+
+
+def test_vllm_executor_streams_latency_metrics_into_comparison(tmp_path: Path) -> None:
+    """Prove _make_vllm_executor -> BenchmarkRunner -> compare_benchmark_runs keeps latencies.
+
+    Regression guard for the 2027-01-02 L4 Run F finding: streaming TTFT/TPOT/E2E were
+    already captured by VLLMAdapter._execute_single_request(), and only disappeared when
+    an older pre-Prompt-07.9 comparison.py ran on the Google Drive backup.
+    """
+    import json
+    from collections.abc import Iterator
+
+    import httpx
+    from sqlalchemy.orm import Session
+
+    from app.core.enums import CacheControlPolicy, ExecutionMode, ProvenanceTag
+    from app.data.database import create_db_engine
+    from app.data.models import Base, HardwareProfile, ModelSpec, Workload
+    from app.experimentation.comparison import compare_benchmark_runs
+    from app.measurement import BenchmarkRunConfig, BenchmarkRunner, VLLMAdapter
+
+    class _SSEStream(httpx.SyncByteStream):
+        def __init__(self, lines: list[str]) -> None:
+            self._lines = lines
+
+        def __iter__(self) -> Iterator[bytes]:
+            for ln in self._lines:
+                yield ln.encode("utf-8")
+
+    observed_payloads: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/chat/completions":
+            observed_payloads.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(
+                200,
+                stream=_SSEStream(
+                    [
+                        'data: {"choices":[{"delta":{"content":"hello "}}]}\n\n',
+                        'data: {"choices":[{"delta":{"content":"world"}}]}\n\n',
+                        (
+                            'data: {"choices":[],"usage":{"prompt_tokens":16,'
+                            '"completion_tokens":4}}\n\n'
+                        ),
+                        "data: [DONE]\n\n",
+                    ]
+                ),
+            )
+        return httpx.Response(404)
+
+    mod = _load_script_module()
+    engine = create_db_engine(f"sqlite:///{(tmp_path / 'stream_cmp.db').as_posix()}")
+    Base.metadata.create_all(engine)
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        Session(engine) as session,
+    ):
+        adapter = VLLMAdapter("http://127.0.0.1:8000", client=client)
+        ms = ModelSpec(id="ms-1", model_name="m-stream")
+        hw = HardwareProfile(id="hw-1", gpu_model="MockGPU", gpu_uuid="GPU-MOCK-1")
+        wl = Workload(
+            id="wl-1",
+            workload_name="stream-wl",
+            workload_type="closed_loop",
+            prompt_length=16,
+            output_length=4,
+            concurrency=1,
+        )
+        session.add_all([ms, hw, wl])
+        session.commit()
+
+        base_ids: list[str] = []
+        cand_ids: list[str] = []
+        for role, bucket in (("baseline", base_ids), ("candidate", cand_ids)):
+            for rep_idx in range(3):
+                run_id = mod.make_benchmark_run_id("EXP_STREAM_TEST", role, rep_idx)
+                runner = BenchmarkRunner(
+                    mod._make_vllm_executor(
+                        adapter,
+                        benchmark_id=run_id,
+                        model_name="m-stream",
+                        measured_requests=2,
+                        warmup_requests=0,
+                        concurrency=1,
+                        seed=42,
+                    ),
+                    db_session=session,
+                    source_name="test_stream_runner",
+                )
+                cfg = BenchmarkRunConfig(
+                    workload_id=wl.id,
+                    model_spec_id=ms.id,
+                    hardware_profile_id=hw.id,
+                    execution_mode=ExecutionMode.CLOSED_LOOP,
+                    prompt_length=16,
+                    output_length=4,
+                    concurrency=1,
+                    request_count=2,
+                    warmup_request_count=0,
+                    seed=42 + rep_idx,
+                    cache_control=CacheControlPolicy.UNIQUE_PREFIXES,
+                    repetition_group_id=f"EXP_STREAM_TEST_{role.upper()}",
+                    repetition_index=rep_idx,
+                    provenance=ProvenanceTag.MEASURED,
+                )
+                runner.run(cfg, benchmark_id=run_id)
+                bucket.append(run_id)
+
+        cmp_res = compare_benchmark_runs(
+            session,
+            baseline_run_ids=base_ids,
+            candidate_run_ids=cand_ids,
+        )
+
+    assert observed_payloads
+    assert all(p.get("stream") is True for p in observed_payloads)
+    assert all(p.get("stream_options") == {"include_usage": True} for p in observed_payloads)
+
+    for key in (
+        "ttft_ms",
+        "tpot_ms",
+        "e2e_latency_mean_s",
+        "e2e_latency_p50_s",
+        "e2e_latency_p95_s",
+        "e2e_latency_p99_s",
+        "requests_per_sec",
+        "output_tokens_per_sec",
+        "error_rate",
+    ):
+        metric = cmp_res["metrics"][key]
+        assert metric["provenance"] == "MEASURED", key
+        assert metric["baseline_mean"] is not None, key
+        assert metric["candidate_mean"] is not None, key

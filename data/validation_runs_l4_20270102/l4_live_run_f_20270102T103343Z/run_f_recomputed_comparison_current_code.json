@@ -1,0 +1,435 @@
+{
+  "note": "Read-only recomputation of Google Drive l4_run_f.db using current backend/app/experimentation/comparison.py (post-Prompt 07.9/07.10/07.11). The original Run F comparison row persisted INCONCLUSIVE only because the Drive backup predated Prompt 07.9 metric-name alignment (ttft_ms.mean, tpot_ms.mean, e2e_latency_ms.*, gpu_vram_used_bytes). Client-side streaming WAS already active during Run F.",
+  "source_database": "G:\\My Drive\\AIPI\\validation_runs\\l4_live_run_f_20270102T103343Z\\l4_run_f.db",
+  "original_persisted_outcome": "INCONCLUSIVE",
+  "recomputed_comparison": {
+    "baseline_run_ids": [
+      "cebc7d06-63cf-5a51-b20e-64cd2c5ca70a",
+      "249ed196-f74c-5ecc-8b35-1a36f1731c1a",
+      "96584bea-ea3c-5787-a839-b54bcfb8077b"
+    ],
+    "candidate_run_ids": [
+      "4cdba924-7a62-55c8-af0a-34cb08c2232a",
+      "23664358-11da-5cb7-baa6-f4de0fadaaee",
+      "5f0755d6-31f1-5e2a-9efe-68d89358963b"
+    ],
+    "baseline_trial_count": 3,
+    "candidate_trial_count": 3,
+    "min_repetitions_met": true,
+    "performance_summary": "REGRESSED",
+    "provenance": "MEASURED",
+    "ambiguous_metrics": [],
+    "metrics": {
+      "ttft_ms": {
+        "metric": "ttft_ms",
+        "unit": "ms",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 3311.997664,
+        "candidate_mean": 2998.025745,
+        "baseline_std": 48.960502,
+        "candidate_std": 143.114848,
+        "baseline_ci95": [
+          3190.373027,
+          3433.622301
+        ],
+        "candidate_ci95": [
+          2642.508732,
+          3353.542758
+        ],
+        "absolute_delta": -313.971919,
+        "relative_delta_pct": -9.4798,
+        "diff_ci95": [
+          -689.717709,
+          61.773871
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.014783,
+        "candidate_cv": 0.047736,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "tpot_ms": {
+        "metric": "tpot_ms",
+        "unit": "ms",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 67.166061,
+        "candidate_mean": 78.844131,
+        "baseline_std": 1.411018,
+        "candidate_std": 2.743135,
+        "baseline_ci95": [
+          63.660898,
+          70.671224
+        ],
+        "candidate_ci95": [
+          72.029806,
+          85.658457
+        ],
+        "absolute_delta": 11.67807,
+        "relative_delta_pct": 17.3869,
+        "diff_ci95": [
+          6.01017,
+          17.34597
+        ],
+        "ci_overlaps": false,
+        "baseline_cv": 0.021008,
+        "candidate_cv": 0.034792,
+        "statistically_significant": true,
+        "noisy_or_inconclusive": false,
+        "direction": "regressed"
+      },
+      "e2e_latency_mean_s": {
+        "metric": "e2e_latency_mean_s",
+        "unit": "seconds",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 8.034742,
+        "candidate_mean": 8.155274,
+        "baseline_std": 0.173276,
+        "candidate_std": 0.265788,
+        "baseline_ci95": [
+          7.6043,
+          8.465183
+        ],
+        "candidate_ci95": [
+          7.495019,
+          8.815528
+        ],
+        "absolute_delta": 0.120532,
+        "relative_delta_pct": 1.5001,
+        "diff_ci95": [
+          -0.462438,
+          0.703502
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.021566,
+        "candidate_cv": 0.032591,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "e2e_latency_p50_s": {
+        "metric": "e2e_latency_p50_s",
+        "unit": "seconds",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 7.275041,
+        "candidate_mean": 7.382695,
+        "baseline_std": 0.192698,
+        "candidate_std": 0.287463,
+        "baseline_ci95": [
+          6.796354,
+          7.753729
+        ],
+        "candidate_ci95": [
+          6.668596,
+          8.096794
+        ],
+        "absolute_delta": 0.107654,
+        "relative_delta_pct": 1.4798,
+        "diff_ci95": [
+          -0.528219,
+          0.743526
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.026488,
+        "candidate_cv": 0.038937,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "e2e_latency_p95_s": {
+        "metric": "e2e_latency_p95_s",
+        "unit": "seconds",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 15.203179,
+        "candidate_mean": 15.07342,
+        "baseline_std": 0.20835,
+        "candidate_std": 0.307904,
+        "baseline_ci95": [
+          14.685609,
+          15.720749
+        ],
+        "candidate_ci95": [
+          14.308543,
+          15.838297
+        ],
+        "absolute_delta": -0.129759,
+        "relative_delta_pct": -0.8535,
+        "diff_ci95": [
+          -0.725703,
+          0.466185
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.013704,
+        "candidate_cv": 0.020427,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "e2e_latency_p99_s": {
+        "metric": "e2e_latency_p99_s",
+        "unit": "seconds",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 15.330063,
+        "candidate_mean": 15.074173,
+        "baseline_std": 0.270405,
+        "candidate_std": 0.307251,
+        "baseline_ci95": [
+          14.658339,
+          16.001787
+        ],
+        "candidate_ci95": [
+          14.310919,
+          15.837427
+        ],
+        "absolute_delta": -0.25589,
+        "relative_delta_pct": -1.6692,
+        "diff_ci95": [
+          -0.911982,
+          0.400202
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.017639,
+        "candidate_cv": 0.020383,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "requests_per_sec": {
+        "metric": "requests_per_sec",
+        "unit": "requests/s",
+        "preference": "higher_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 4.109144,
+        "candidate_mean": 4.244874,
+        "baseline_std": 0.118484,
+        "candidate_std": 0.087203,
+        "baseline_ci95": [
+          3.814813,
+          4.403475
+        ],
+        "candidate_ci95": [
+          4.028249,
+          4.461498
+        ],
+        "absolute_delta": 0.135729,
+        "relative_delta_pct": 3.3031,
+        "diff_ci95": [
+          -0.100093,
+          0.371552
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.028834,
+        "candidate_cv": 0.020543,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "output_tokens_per_sec": {
+        "metric": "output_tokens_per_sec",
+        "unit": "tokens/s",
+        "preference": "higher_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 430.958159,
+        "candidate_mean": 438.937622,
+        "baseline_std": 18.284175,
+        "candidate_std": 23.841957,
+        "baseline_ci95": [
+          385.537748,
+          476.37857
+        ],
+        "candidate_ci95": [
+          379.710913,
+          498.164331
+        ],
+        "absolute_delta": 7.979463,
+        "relative_delta_pct": 1.8516,
+        "diff_ci95": [
+          -40.183389,
+          56.142314
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.042427,
+        "candidate_cv": 0.054317,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "vram_used_mib": {
+        "metric": "vram_used_mib",
+        "unit": "MiB",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 6160.875,
+        "candidate_mean": 11760.875,
+        "baseline_std": 0.0,
+        "candidate_std": 0.0,
+        "baseline_ci95": [
+          6160.875,
+          6160.875
+        ],
+        "candidate_ci95": [
+          11760.875,
+          11760.875
+        ],
+        "absolute_delta": 5600.0,
+        "relative_delta_pct": 90.8962,
+        "diff_ci95": [
+          5600.0,
+          5600.0
+        ],
+        "ci_overlaps": false,
+        "baseline_cv": 0.0,
+        "candidate_cv": 0.0,
+        "statistically_significant": true,
+        "noisy_or_inconclusive": false,
+        "direction": "regressed"
+      },
+      "gpu_sm_utilization_pct": {
+        "metric": "gpu_sm_utilization_pct",
+        "unit": "%",
+        "preference": "neutral",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 91.146447,
+        "candidate_mean": 91.244674,
+        "baseline_std": 0.533064,
+        "candidate_std": 0.324522,
+        "baseline_ci95": [
+          89.822243,
+          92.470652
+        ],
+        "candidate_ci95": [
+          90.438516,
+          92.050832
+        ],
+        "absolute_delta": 0.098227,
+        "relative_delta_pct": 0.1078,
+        "diff_ci95": [
+          -1.048443,
+          1.244897
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.005848,
+        "candidate_cv": 0.003557,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "achieved_dram_bandwidth_gbps": {
+        "metric": "achieved_dram_bandwidth_gbps",
+        "unit": "GB/s",
+        "preference": "neutral",
+        "provenance": "UNAVAILABLE",
+        "baseline_n": 0,
+        "candidate_n": 0,
+        "baseline_mean": null,
+        "candidate_mean": null,
+        "baseline_std": null,
+        "candidate_std": null,
+        "baseline_ci95": null,
+        "candidate_ci95": null,
+        "absolute_delta": null,
+        "relative_delta_pct": null,
+        "diff_ci95": null,
+        "ci_overlaps": null,
+        "baseline_cv": null,
+        "candidate_cv": null,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "unavailable"
+      },
+      "gpu_power_watts": {
+        "metric": "gpu_power_watts",
+        "unit": "W",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 70.782328,
+        "candidate_mean": 71.001404,
+        "baseline_std": 0.704928,
+        "candidate_std": 0.291347,
+        "baseline_ci95": [
+          69.03119,
+          72.533466
+        ],
+        "candidate_ci95": [
+          70.277657,
+          71.72515
+        ],
+        "absolute_delta": 0.219075,
+        "relative_delta_pct": 0.3095,
+        "diff_ci95": [
+          -1.182414,
+          1.620564
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": 0.009959,
+        "candidate_cv": 0.004103,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "inconclusive"
+      },
+      "error_rate": {
+        "metric": "error_rate",
+        "unit": "ratio",
+        "preference": "lower_is_better",
+        "provenance": "MEASURED",
+        "baseline_n": 3,
+        "candidate_n": 3,
+        "baseline_mean": 0.0,
+        "candidate_mean": 0.0,
+        "baseline_std": 0.0,
+        "candidate_std": 0.0,
+        "baseline_ci95": [
+          0.0,
+          0.0
+        ],
+        "candidate_ci95": [
+          0.0,
+          0.0
+        ],
+        "absolute_delta": 0.0,
+        "relative_delta_pct": null,
+        "diff_ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_overlaps": true,
+        "baseline_cv": null,
+        "candidate_cv": null,
+        "statistically_significant": false,
+        "noisy_or_inconclusive": true,
+        "direction": "neutral"
+      }
+    },
+    "warnings": [
+      "High variance, overlapping CIs, or insufficient repetitions on: ttft_ms, e2e_latency_mean_s, e2e_latency_p50_s, e2e_latency_p95_s, e2e_latency_p99_s, requests_per_sec, output_tokens_per_sec, gpu_sm_utilization_pct, gpu_power_watts, error_rate."
+    ]
+  }
+}

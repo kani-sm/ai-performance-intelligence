@@ -76,12 +76,20 @@ Verified identically across **all 3 independent repetitions** of `l4_run_b_hp_pr
 - **Hardware / Software:** `NVIDIA L4` (`GPU-54348f61-5b91-191d-8a03-5c95fa9cbe1b`, `SM 8.9`, `22.494 GB`), `vLLM 0.7.3`, `Qwen/Qwen2.5-1.5B-Instruct` (`989aa7980e4cf806f80c7fef2b1adb7bc71aa306`), BF16, `P=2048, O=512, c=64`
 - **Verified Single-Dimension Change:** `gpu-memory-utilization`: `0.25` → `0.50` (`config_verification_status: VERIFIED`)
 - **Paired Quality Gate (`aipi_eval_v1`, 15 probes, `MEASURED`):** **`VERIFIED` / `QUALITY_PASS`** — `task_accuracy = 0.7333` (Δ `0.0`), `exact_match = 0.5556` (Δ `0.0`), `token_f1 = 0.6597` (Δ `0.0`), `json_validity = 1.0` (Δ `0.0`), `invalid_output_rate = 0.0` (`baseline_eval_id: d30df263-...`, `candidate_eval_id: c1f20ed6-...`).
-- **Final Decision:** **`INCONCLUSIVE`** (`provenance: MEASURED`) — Welch's 95% t-CIs overlapped across `3` vs. `3` independent trials, so AIPI correctly refused to claim significance from small point-estimate deltas.
+- **Final Decision (original Drive run, pre-Prompt `07.9` `comparison.py`):** **`INCONCLUSIVE`** (`provenance: MEASURED`) — the Drive backup used an older `comparison.py` that did not recognize `ttft_ms.mean`, `tpot_ms.mean`, `e2e_latency_ms.*`, or `gpu_vram_used_bytes`, so those 7 metrics appeared `UNAVAILABLE` in the saved row.
+- **Recomputed Decision (`2027-01-02`, read-only on `l4_run_f.db` using current `comparison.py`):** **`REGRESSED`** (`provenance: MEASURED`, `12/13` metrics `MEASURED`; only `achieved_dram_bandwidth_gbps` is `UNAVAILABLE`). Saved reproducibly in [run_f_recomputed_comparison_current_code.json](../data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/run_f_recomputed_comparison_current_code.json).
 
-| Metric (`MEASURED`) | Baseline Mean (`0.25`) | Candidate Mean (`0.50`) | Delta (%) | 95% CI Overlaps | Direction |
-| --- | --- | --- | --- | --- | --- |
+| Metric (`MEASURED`, recomputed w/ current `comparison.py`) | Baseline Mean (`0.25`) | Candidate Mean (`0.50`) | Delta (%) | 95% CI Overlaps | Direction |
+| --- | ---: | ---: | ---: | :---: | --- |
+| `ttft_ms` | `3,312.00 ms` | `2,998.03 ms` | `-9.48%` | `True` | `inconclusive` |
+| **`tpot_ms`** | **`67.17 ms`** | **`78.84 ms`** | **`+17.39%`** | **`False`** | **`regressed`** |
+| `e2e_latency_mean_s` | `8.035 s` | `8.155 s` | `+1.50%` | `True` | `inconclusive` |
+| `e2e_latency_p50_s` | `7.275 s` | `7.383 s` | `+1.48%` | `True` | `inconclusive` |
+| `e2e_latency_p95_s` | `15.203 s` | `15.073 s` | `-0.85%` | `True` | `inconclusive` |
+| `e2e_latency_p99_s` | `15.330 s` | `15.074 s` | `-1.67%` | `True` | `inconclusive` |
 | `requests_per_sec` | `4.109` | `4.245` | `+3.30%` | `True` | `inconclusive` |
 | `output_tokens_per_sec` | `430.96` | `438.94` | `+1.85%` | `True` | `inconclusive` |
+| **`vram_used_mib`** | **`6,160.88 MiB`** | **`11,760.88 MiB`** | **`+90.90%`** | **`False`** | **`regressed`** |
 | `gpu_sm_utilization_pct` | `91.15%` | `91.24%` | `+0.11%` | `True` | `inconclusive` |
 | `gpu_power_watts` | `70.78 W` | `71.00 W` | `+0.31%` | `True` | `inconclusive` |
 | `error_rate` | `0.0` | `0.0` | `—` | `True` | `neutral` |
@@ -91,5 +99,5 @@ Verified identically across **all 3 independent repetitions** of `l4_run_b_hp_pr
 ## 4. Remaining Optional Follow-Ups
 
 - **Positive preemption trace (`preemption_delta > 0`):** Requires a larger KV-per-token model or higher load than `c=64, P=2048, O=512` at `--gpu-memory-utilization 0.25`.
-- **Higher repetition count (e.g., `5–7` trials/config):** Needed if you want to narrow the 95% CIs on `gpu-memory-utilization 0.25 → 0.50`.
-- **Client-side streaming TTFT/TPOT in `run_real_gpu_optimization_experiment.py`:** Currently `ttft_ms`, `tpot_ms`, and `e2e_latency_*` are marked `UNAVAILABLE` in Run F's comparison table; enabling streaming capture will populate latency CIs alongside throughput.
+- **Higher repetition count (e.g., `5–7` trials/config):** Needed if you want to narrow the 95% CIs on `ttft_ms` and throughput (`tpot_ms` and `vram_used_mib` already show non-overlapping 95% CIs across `3` vs. `3` trials).
+- **Sync current `comparison.py` to Drive/Colab backup (`P3`):** Eliminates the stale pre-Prompt-`07.9` metric-name mismatch that caused the original Run F row to mark streaming latencies and VRAM `UNAVAILABLE`. *(Verified `2027-01-02`: client-side streaming TTFT/TPOT/E2E capture was already active in `run_real_gpu_optimization_experiment.py`.)*

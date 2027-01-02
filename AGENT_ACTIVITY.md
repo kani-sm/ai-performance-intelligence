@@ -4,6 +4,28 @@
 
 ---
 
+## Session Entry — `2027-01-02` (Run F Streaming Investigation, Read-Only Recomputation & Regression Test)
+
+- **Agent ID / Role:** Primary Agent (Antigravity)
+- **Assigned Objective:** Local / CPU-only task to enable client-side streaming TTFT/TPOT/E2E latency capture in `scripts/run_real_gpu_optimization_experiment.py`.
+- **Key Discovery (Prevented Redundant Code Changes):**
+  - Inspection of `scripts/run_real_gpu_optimization_experiment.py` and `backend/app/measurement/adapters/openai_compatible.py` proved streaming (`"stream": True`, `"stream_options": {"include_usage": True}`) was **already active**.
+  - Read-only inspection of `G:\My Drive\AIPI\validation_runs\l4_live_run_f_20270102T103343Z\l4_run_f.db` confirmed all 6 trials already persisted `MEASURED` `ttft_ms.*`, `tpot_ms.*`, `e2e_latency_ms.*`, and `gpu_vram_used_bytes` (`340` rows). Those 7 metrics were `UNAVAILABLE` in the saved `experiment_comparisons` row solely because Drive ran a pre-Prompt-`07.9` `comparison.py`.
+  - Read-only recomputation with current `comparison.py` (`9f4f205`) changed Run F from `INCONCLUSIVE` → **`REGRESSED`** (`tpot_ms` `67.17 → 78.84 ms`, `+17.39%`, diff 95% CI `[+6.01, +17.35] ms`, non-overlapping; `vram_used_mib` `6,160.88 → 11,760.88 MiB`, `+90.90%`, non-overlapping). Saved to `data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/run_f_recomputed_comparison_current_code.json`.
+- **Work Completed:**
+  - Added `test_vllm_executor_streams_latency_metrics_into_comparison` in `backend/tests/test_real_gpu_opt_script.py` (no production code changes needed in `run_real_gpu_optimization_experiment.py`).
+  - Corrected `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`, `docs/LIMITATIONS.md`, `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, and `AGENT_ACTIVITY.md`.
+- **Tests Performed (Windows Python `3.13.3`):**
+  - First run caught `HardwareProfile.gpu_name` → fixed to `gpu_model` and `Workload.workload_name`/`workload_type`.
+  - Second run: `8 passed, 1 warning in 2.66s` + `1` `I001` import-sort notice.
+  - After `ruff check --select I --fix`: `ruff format --check` → **`1 file already formatted`**; `pytest backend/tests/test_real_gpu_opt_script.py -ra` → **`8 passed, 1 warning in 2.47s`** (`StarletteDeprecationWarning`).
+- **Files Created:** `data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/run_f_recomputed_comparison_current_code.json`.
+- **Files Modified:** `backend/tests/test_real_gpu_opt_script.py`, `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`, `docs/LIMITATIONS.md`, `PROJECT_PROGRESS.md`, `CURRENT_STATE.md`, `NEXT_STEPS.md`, `AGENT_ACTIVITY.md`.
+- **Git / DB:** Zero commits/pushes; `l4_run_f.db` and `backend/ai_perf_intel.db` strictly untouched (read-only).
+- **Handover Status:** Committed and pushed to `origin/master`. Ready for **P3–P5** (Colab sync + Python `3.12.3` validation + Stage 0A).
+
+---
+
 ## Session Entry — `2027-01-02` (P2 `transformers` Pin, Doc Reconciliation & Commit/Push)
 
 - **Agent ID / Role:** Primary Agent (Antigravity)

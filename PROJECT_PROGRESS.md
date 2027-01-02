@@ -108,6 +108,21 @@ Summarized from [COLAB_L4_LIVE_VALIDATION_SUMMARY.md](file:///c:/ai-performance-
 
 ---
 
+### 2027-01-02 — Run F Streaming Investigation & Recomputed L4 Outcome (`REGRESSED`, Uncommitted)
+
+- **Root cause verified directly against `G:\My Drive\AIPI\validation_runs\l4_live_run_f_20270102T103343Z\l4_run_f.db` (`?mode=ro`):**
+  - Contrary to the earlier note in `COLAB_L4_LIVE_VALIDATION_SUMMARY.md`, **client-side streaming TTFT/TPOT/E2E capture WAS already active** inside `scripts/run_real_gpu_optimization_experiment.py` (`VLLMAdapter._execute_single_request()` sends `"stream": True, "stream_options": {"include_usage": True}`).
+  - All 6 trials in `l4_run_f.db` already contain `MEASURED` rows for `ttft_ms.*`, `tpot_ms.*`, `e2e_latency_ms.*`, and `gpu_vram_used_bytes` (`340` samples).
+  - Those 7 metrics appeared `UNAVAILABLE` in Run F's saved `experiment_comparisons` row solely because the Google Drive backup ran an **older pre-Prompt-`07.9` `comparison.py`**.
+- **Read-only recomputation with current `comparison.py` (`9f4f205`):**
+  - Saved reproducibly to `data/validation_runs_l4_20270102/l4_live_run_f_20270102T103343Z/run_f_recomputed_comparison_current_code.json`.
+  - Overall `performance_summary` changed from `INCONCLUSIVE` → **`REGRESSED`** (`12/13` metrics `MEASURED`; only `achieved_dram_bandwidth_gbps` `UNAVAILABLE`).
+  - **`tpot_ms`:** `67.17` → `78.84 ms` (`+11.68 ms`, `+17.39%`, diff 95% CI `[+6.01, +17.35] ms`, `ci_overlaps: false`, **`regressed`** — every candidate trial slower than every baseline trial).
+  - **`vram_used_mib`:** `6,160.88` → `11,760.88 MiB` (`+5,600.00 MiB`, `+90.90%`, `ci_overlaps: false`, **`regressed`**).
+  - `ttft_ms` (`3,312.00` → `2,998.03 ms`, `-9.48%`), `requests_per_sec` (`+3.30%`), `output_tokens_per_sec` (`+1.85%`), and `e2e_latency_*` remained `inconclusive` (overlapping 95% CIs).
+- **Regression test added:** `test_vllm_executor_streams_latency_metrics_into_comparison` in `backend/tests/test_real_gpu_opt_script.py` (uses `httpx.MockTransport` SSE streaming to prove `_make_vllm_executor()` → `BenchmarkRunner` → `compare_benchmark_runs()` populates all 6 latency metrics + throughput + error rate as `MEASURED`).
+- **Updated docs:** `docs/COLAB_L4_LIVE_VALIDATION_SUMMARY.md`, `docs/REAL_GPU_OPTIMIZATION_VALIDATION_REPORT.md`, `docs/LIMITATIONS.md`, plus root protocol docs.
+
 ### 2027-01-02 — P2 `transformers` Pin & Stale Documentation Reconciliation
 
 - **P2 (`deployment/gpu/requirements-gpu.txt`):** Pinned `transformers>=4.45.0,<4.50.0` for `vllm==0.7.3` to prevent `transformers 5.x` from removing `all_special_tokens_extended` and crashing startup (observed in `2027-01-02` Colab L4 runs).
