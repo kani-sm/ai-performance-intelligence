@@ -33,7 +33,11 @@ BACKEND_DIR = REPO_ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.core.config import DEFAULT_DATABASE_URL, DEFAULT_SQLITE_DB_PATH, resolve_database_url
+from app.core.config import (
+    DEFAULT_DATABASE_URL,
+    DEFAULT_SQLITE_DB_PATH,
+    resolve_database_url,
+)
 from app.core.enums import (
     ArrivalProcess,
     CacheControlPolicy,
@@ -188,9 +192,11 @@ def discover_process_tree_pids(
             "managed_pids": [root_pid],
             "psutil_available": False,
             "warnings": [
-                "psutil is not installed; only root --vllm-pid can be checked against NVML. "
-                "If vLLM spawns a child worker holding the CUDA context, install psutil or "
-                "pass the GPU-owning worker PID explicitly."
+                (
+                    "psutil is not installed; only root --vllm-pid can be checked against NVML. "
+                    "If vLLM spawns a child worker holding the CUDA context, install psutil or "
+                    "pass the GPU-owning worker PID explicitly."
+                )
             ],
         }
 
@@ -206,7 +212,9 @@ def discover_process_tree_pids(
             try:
                 descendants.append(int(child.pid))
             except (no_such_exc, access_denied_exc):
-                warnings.append("Encountered inaccessible or exited child process during scan.")
+                warnings.append(
+                    "Encountered inaccessible or exited child process during scan."
+                )
     except no_such_exc:
         warnings.append(f"Process {root_pid} not found while scanning process tree.")
     except access_denied_exc:
@@ -255,7 +263,9 @@ def check_listening_port_owner(
             "status": "UNAVAILABLE",
             "port": port,
             "owner_pids": [],
-            "warnings": ["Listening-socket ownership check skipped (missing port or PIDs)."],
+            "warnings": [
+                "Listening-socket ownership check skipped (missing port or PIDs)."
+            ],
         }
 
     ps = psutil_module if psutil_module is not None else _try_import_psutil()
@@ -264,7 +274,9 @@ def check_listening_port_owner(
             "status": "UNAVAILABLE",
             "port": port,
             "owner_pids": [],
-            "warnings": ["psutil unavailable; listening-socket ownership check skipped."],
+            "warnings": [
+                "psutil unavailable; listening-socket ownership check skipped."
+            ],
         }
 
     no_such_exc = getattr(ps, "NoSuchProcess", LookupError)
@@ -276,7 +288,9 @@ def check_listening_port_owner(
     for pid in pids:
         try:
             proc = ps.Process(pid)
-            conns_fn = getattr(proc, "net_connections", None) or getattr(proc, "connections", None)
+            conns_fn = getattr(proc, "net_connections", None) or getattr(
+                proc, "connections", None
+            )
             if conns_fn is None:
                 continue
             conns = conns_fn(kind="tcp")
@@ -314,8 +328,10 @@ def check_listening_port_owner(
         "port": port,
         "owner_pids": [],
         "warnings": [
-            f"None of the inspected PIDs {list(pids)} were observed LISTENing on TCP port {port}. "
-            "Verify --vllm-pid matches the vLLM API server serving --base-url."
+            (
+                f"None of the inspected PIDs {list(pids)} were observed LISTENing on TCP port {port}. "
+                "Verify --vllm-pid matches the vLLM API server serving --base-url."
+            )
         ],
     }
 
@@ -498,7 +514,9 @@ def parse_ncu_dram_bandwidth_csv(
         val = _parse_float_strict(raw_value)
         key = (row_id, kernel_name)
         if val is None:
-            invalid_value_rows.setdefault(key, []).append(f"{metric_name}={raw_value.strip()!r}")
+            invalid_value_rows.setdefault(key, []).append(
+                f"{metric_name}={raw_value.strip()!r}"
+            )
             continue
 
         bucket = grouped.setdefault(key, {})
@@ -677,7 +695,11 @@ def parse_ncu_dram_bandwidth_csv(
         duration_s = d_val * d_factor
         achieved_gbps = (
             total_bytes / (duration_s * 1e9)
-            if (duration_s > 0 and math.isfinite(total_bytes) and math.isfinite(duration_s))
+            if (
+                duration_s > 0
+                and math.isfinite(total_bytes)
+                and math.isfinite(duration_s)
+            )
             else float("nan")
         )
         if not math.isfinite(achieved_gbps) or achieved_gbps < 0:
@@ -755,7 +777,9 @@ def evaluate_run_e_negative_control(
     if not isinstance(diagnostic_statuses, dict) or not diagnostic_statuses:
         return {
             "scenario": "run_e_negative_control",
-            "status": "INVALID_DIAGNOSTIC_RESULTS" if expected_list else "INSUFFICIENT_EVIDENCE",
+            "status": "INVALID_DIAGNOSTIC_RESULTS"
+            if expected_list
+            else "INSUFFICIENT_EVIDENCE",
             "total_rules": 0,
             "evaluable_count": 0,
             "healthy_count": 0,
@@ -782,12 +806,17 @@ def evaluate_run_e_negative_control(
     healthy: list[str] = []
     invalid_rules: dict[str, Any] = {}
 
-    for raw_rule, raw_status in sorted(diagnostic_statuses.items(), key=lambda kv: str(kv[0])):
+    for raw_rule, raw_status in sorted(
+        diagnostic_statuses.items(), key=lambda kv: str(kv[0])
+    ):
         rule_key = str(raw_rule) if raw_rule is not None else "<missing_rule_id>"
         if not isinstance(raw_rule, str) or not raw_rule.strip():
             invalid_rules[rule_key] = raw_status
             continue
-        if not isinstance(raw_status, str) or raw_status not in _SUPPORTED_FINDING_STATUSES:
+        if (
+            not isinstance(raw_status, str)
+            or raw_status not in _SUPPORTED_FINDING_STATUSES
+        ):
             invalid_rules[rule_key] = raw_status
             continue
         if raw_status == FindingStatus.DETECTED.value:
@@ -807,8 +836,16 @@ def evaluate_run_e_negative_control(
         status = "FALSE_POSITIVE_DETECTED"
         reason = (
             f"Negative control flagged unexpected bottlenecks: {', '.join(detected)}."
-            + (f" ({len(invalid_rules)} invalid status(es) also present.)" if invalid_rules else "")
-            + (f" ({len(missing_rules)} expected rule(s) missing.)" if missing_rules else "")
+            + (
+                f" ({len(invalid_rules)} invalid status(es) also present.)"
+                if invalid_rules
+                else ""
+            )
+            + (
+                f" ({len(missing_rules)} expected rule(s) missing.)"
+                if missing_rules
+                else ""
+            )
         )
     elif invalid_rules or missing_rules:
         status = "INVALID_DIAGNOSTIC_RESULTS"
@@ -884,7 +921,9 @@ def run_run_e_archive_evaluation(
                 rule_id = getattr(item, "rule_id", None)
                 finding = getattr(item, "finding", None)
                 raw_status = getattr(finding, "status", None)
-                status_val = raw_status.value if hasattr(raw_status, "value") else raw_status
+                status_val = (
+                    raw_status.value if hasattr(raw_status, "value") else raw_status
+                )
                 statuses[rule_id] = status_val
         evaluation = evaluate_run_e_negative_control(
             statuses,
@@ -932,7 +971,9 @@ def evaluate_run_b_preemption_hypothesis(
 ) -> dict[str, Any]:
     """Validate Run B: high VRAM/KV-cache alone does NOT prove preemption occurred."""
     delta = (
-        (max(preemption_counts) - min(preemption_counts)) if len(preemption_counts) >= 2 else 0.0
+        (max(preemption_counts) - min(preemption_counts))
+        if len(preemption_counts) >= 2
+        else 0.0
     )
     max_kv = max(kv_cache_ratios) if kv_cache_ratios else None
     preemption_observed = delta > 0.0
@@ -941,7 +982,9 @@ def evaluate_run_b_preemption_hypothesis(
         reason = "Preemption counter metric was not exposed or collected."
     elif preemption_observed:
         status = "PREEMPTION_VALIDATED"
-        reason = f"Preemption counter increased by {delta:.1f} during the constrained run."
+        reason = (
+            f"Preemption counter increased by {delta:.1f} during the constrained run."
+        )
     else:
         status = "HYPOTHESIS_NOT_TRIGGERED"
         reason = (
@@ -1003,10 +1046,16 @@ def evaluate_run_d_queueing_hypothesis(
     """Distinguish client-side scheduling delay from server-side waiting queue growth."""
     max_client_q = max(client_queue_delays_ms) if client_queue_delays_ms else None
     max_server_wait = max(server_waiting_requests) if server_waiting_requests else None
-    client_queueing = (max_client_q is not None and max_client_q > 5.0) or dropped_count > 0
+    client_queueing = (
+        max_client_q is not None and max_client_q > 5.0
+    ) or dropped_count > 0
     server_queueing = max_server_wait is not None and max_server_wait >= 1.0
 
-    if not server_waiting_requests and not client_queue_delays_ms and dropped_count == 0:
+    if (
+        not server_waiting_requests
+        and not client_queue_delays_ms
+        and dropped_count == 0
+    ):
         status = "INSUFFICIENT_EVIDENCE"
     elif server_queueing:
         status = "SERVER_QUEUEING_OBSERVED"
@@ -1094,7 +1143,10 @@ def validate_trace_archive(archive: dict[str, Any]) -> list[str]:
                     datetime.fromisoformat(ts)
                 except ValueError:
                     errors.append(f"run_{idx}_sample_{s_idx}_invalid_timestamp:{ts}")
-            if prov == ProvenanceTag.UNAVAILABLE.value and sample.get("value") is not None:
+            if (
+                prov == ProvenanceTag.UNAVAILABLE.value
+                and sample.get("value") is not None
+            ):
                 errors.append(f"run_{idx}_sample_{s_idx}_unavailable_has_value")
             if prov != ProvenanceTag.UNAVAILABLE.value and sample.get("value") is None:
                 errors.append(f"run_{idx}_sample_{s_idx}_missing_value_for_{prov}")
@@ -1102,7 +1154,9 @@ def validate_trace_archive(archive: dict[str, Any]) -> list[str]:
     return errors
 
 
-def import_trace_archive_to_sqlite(session: Session, archive: dict[str, Any]) -> list[str]:
+def import_trace_archive_to_sqlite(
+    session: Session, archive: dict[str, Any]
+) -> list[str]:
     """Validate and import a portable JSON trace archive into SQLite.
 
     Returns the list of imported ``BenchmarkRun`` IDs.
@@ -1229,7 +1283,8 @@ def _capture_live_scenario(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError(
                 "GPU co-location could not be verified. "
                 f"Diagnostics: {json.dumps(coloc_diag)} | "
-                "Warnings: " + " | ".join(coloc.warnings + coloc_diag.get("warnings", []))
+                "Warnings: "
+                + " | ".join(coloc.warnings + coloc_diag.get("warnings", []))
             )
 
         if args.model_config_json or args.tokenizer_config_json:
@@ -1324,8 +1379,12 @@ def _capture_live_scenario(args: argparse.Namespace) -> dict[str, Any]:
                             "colocation_diagnostics": coloc_diag,
                             "completed_request_count": res.completed_request_count,
                         },
-                        "started_at": res.started_at.isoformat() if res.started_at else None,
-                        "completed_at": res.completed_at.isoformat() if res.completed_at else None,
+                        "started_at": res.started_at.isoformat()
+                        if res.started_at
+                        else None,
+                        "completed_at": res.completed_at.isoformat()
+                        if res.completed_at
+                        else None,
                     },
                     "model_spec": spec_result.model_spec.model_dump(mode="json"),
                     "hardware_profile": hw_profile.model_dump(mode="json"),
@@ -1438,7 +1497,9 @@ def main(argv: list[str] | None = None) -> int:
     cap.add_argument("--confirm-colocation", action="store_true")
     cap.add_argument("--allow-cpu-smoke", action="store_true")
     cap.add_argument(
-        "--execution-mode", choices=[m.value for m in ExecutionMode], default="CLOSED_LOOP"
+        "--execution-mode",
+        choices=[m.value for m in ExecutionMode],
+        default="CLOSED_LOOP",
     )
     cap.add_argument(
         "--arrival-process", choices=[p.value for p in ArrivalProcess], default="FIXED"
@@ -1545,7 +1606,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: Captured archive failed validation: {errs}", file=sys.stderr)
         return 1
     out_path = args.output or (
-        TRACES_DIR / f"{args.scenario}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
+        TRACES_DIR
+        / f"{args.scenario}_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(archive, indent=2) + "\n", encoding="utf-8")
